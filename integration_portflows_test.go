@@ -8,32 +8,154 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"io"
+	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
 
-// Records the commands each v1 flow of the on-device port sends to the tablet, as the reference for what the AppLoad backend must do (docs/port/flows).
-// Opt in with REMANAGER_PORT_FLOWS=<dir>; each flow writes <dir>/<flow>.log.
+// Runs each v1 flow of the on-device port against the fake tablet over two transports:
+//   - sshd: the tablet's own sshd, as desktop and mobile reManager connect today.
+//   - localssh: internal/localssh running inside the fake tablet, as the on-device backend will (M1 acceptance).
+// With REMANAGER_PORT_FLOWS=<dir>, each flow also writes the commands the tablet received to <dir>/<flow>.log (sshd) and <dir>/localssh/<flow>.log,
+// the reference for what the AppLoad backend must do (docs/port/flows).
+
+const (
+	transportSSHD     = "sshd"
+	transportLocalSSH = "localssh"
+)
+
+var portTransports = []string{transportSSHD, transportLocalSSH}
+
+func forEachTransport(t *testing.T, run func(t *testing.T, transport string)) {
+	requireDocker(t)
+	for _, transport := range portTransports {
+		t.Run(transport, func(t *testing.T) { run(t, transport) })
+	}
+}
+
+func portTablet(t *testing.T, opts fakeTabletOptions, transport string) *fakeTablet {
+	t.Helper()
+	tablet := startFakeTablet(t, opts)
+	if transport == transportLocalSSH {
+		useLocalSSH(t, tablet)
+	}
+	return tablet
+}
+
+// portVellumTablet is vellumTablet over either transport.
+func portVellumTablet(t *testing.T, transport string) (*fakeTablet, *testApp) {
+	t.Helper()
+	tablet := portTablet(t, fakeTabletOptions{realVellum: true, osVersion: currentOSVersion, hashtabSeconds: 1}, transport)
+	from := emitted.mark()
+	app := connectApp(t, tablet)
+	emitted.waitFor(t, from, time.Minute, "vellum:missing")
+	t.Setenv("VELLUM_BOOTSTRAP_DIR", cachedBootstrapFiles(t))
+	if run := runOp(t, app, 5*time.Minute, nil, func(id string) { app.BootstrapVellum(id) }); !run.result.OK {
+		t.Fatalf("bootstrap: %+v; output:\n%s", run.result, run.output)
+	}
+	waitForCatalog(t, app)
+	return tablet, app
+}
+
+var localSSHHelper struct {
+	once sync.Once
+	path string
+	err  error
+}
+
+// buildLocalSSHHelper cross-compiles localssh-stdio for the fake tablet, which runs Linux on the host's architecture.
+func buildLocalSSHHelper(t *testing.T) string {
+	t.Helper()
+	localSSHHelper.once.Do(func() {
+		dir, err := os.MkdirTemp("", "localssh-stdio")
+		if err != nil {
+			localSSHHelper.err = err
+			return
+		}
+		localSSHHelper.path = filepath.Join(dir, "localssh-stdio")
+		build := exec.Command("go", "build", "-o", localSSHHelper.path, "./internal/localssh/cmd/localssh-stdio")
+		build.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+runtime.GOARCH, "CGO_ENABLED=0")
+		if out, err := build.CombinedOutput(); err != nil {
+			localSSHHelper.err = fmt.Errorf("%v: %s", err, out)
+		}
+	})
+	if localSSHHelper.err != nil {
+		t.Fatalf("build localssh-stdio: %v", localSSHHelper.err)
+	}
+	return localSSHHelper.path
+}
+
+// useLocalSSH points the tablet's address at a local port where each connection runs localssh-stdio inside the tablet, in place of its sshd.
+// The environment and directory match what the tablet's sshd gives root, and requests go to the same command log.
+func useLocalSSH(t *testing.T, tablet *fakeTablet) {
+	t.Helper()
+	data, err := os.ReadFile(buildLocalSSHHelper(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tablet.dir, "localssh-stdio"), data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			cmd := exec.Command("docker", "exec", "-i", "-w", "/home/root",
+				"-e", "HOME=/home/root", "-e", "USER=root", "-e", "LOCALSSH_LOG=/var/log/remanager-commands.log",
+				tablet.container, "/fake/localssh-stdio")
+			cmd.Stdout = conn
+			stdin, err := cmd.StdinPipe()
+			if err == nil {
+				err = cmd.Start()
+			}
+			if err != nil {
+				conn.Close()
+				continue
+			}
+			go func() {
+				io.Copy(stdin, conn)
+				stdin.Close()
+			}()
+			go func() {
+				cmd.Wait()
+				conn.Close()
+			}()
+		}
+	}()
+	tablet.addr = listener.Addr().String()
+}
 
 type flowRecorder struct {
 	t      *testing.T
 	tablet *fakeTablet
-	dir    string
-	flow   string
+	path   string
 	out    strings.Builder
 }
 
-func newFlowRecorder(t *testing.T, tablet *fakeTablet, flow string) *flowRecorder {
+func newFlowRecorder(t *testing.T, tablet *fakeTablet, flow, transport string) *flowRecorder {
 	t.Helper()
-	dir := os.Getenv("REMANAGER_PORT_FLOWS")
-	if dir == "" {
-		t.Skip("set REMANAGER_PORT_FLOWS to a directory to record the port's flow logs")
+	r := &flowRecorder{t: t, tablet: tablet}
+	if dir := os.Getenv("REMANAGER_PORT_FLOWS"); dir != "" {
+		if transport != transportSSHD {
+			dir = filepath.Join(dir, transport)
+		}
+		r.path = filepath.Join(dir, flow+".log")
 	}
-	r := &flowRecorder{t: t, tablet: tablet, dir: dir, flow: flow}
-	fmt.Fprintf(&r.out, "# Flow: %s\n# Recorded against scripts/fake-remarkable (Paper Pro, OS %s) by %s.\n", flow, tablet.osVersion(), t.Name())
+	fmt.Fprintf(&r.out, "# Flow: %s\n# Recorded against scripts/fake-remarkable (Paper Pro, OS %s) over %s by %s.\n", flow, tablet.osVersion(), transport, t.Name())
 	fmt.Fprintf(&r.out, "# Each step lists the service calls made, then every command the tablet received, in order.\n")
 	fmt.Fprintf(&r.out, "# The timestamp column of the fake tablet's log is dropped so re-recording gives a stable diff.\n")
 	t.Cleanup(r.write)
@@ -64,20 +186,23 @@ func (r *flowRecorder) step(name string, calls string, run func()) {
 }
 
 func (r *flowRecorder) write() {
-	if err := os.MkdirAll(r.dir, 0o755); err != nil {
+	if r.path == "" {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(r.path), 0o755); err != nil {
 		r.t.Errorf("flow dir: %v", err)
 		return
 	}
-	path := filepath.Join(r.dir, r.flow+".log")
-	if err := os.WriteFile(path, []byte(r.out.String()), 0o644); err != nil {
-		r.t.Errorf("write %s: %v", path, err)
+	if err := os.WriteFile(r.path, []byte(r.out.String()), 0o644); err != nil {
+		r.t.Errorf("write %s: %v", r.path, err)
 	}
 }
 
-func TestPortFlowConnectAndDevice(t *testing.T) {
-	requireDocker(t)
-	tablet := startFakeTablet(t, fakeTabletOptions{})
-	rec := newFlowRecorder(t, tablet, "01-connect-and-device")
+func TestPortFlowConnectAndDevice(t *testing.T) { forEachTransport(t, portFlowConnectAndDevice) }
+
+func portFlowConnectAndDevice(t *testing.T, transport string) {
+	tablet := portTablet(t, fakeTabletOptions{}, transport)
+	rec := newFlowRecorder(t, tablet, "01-connect-and-device", transport)
 	var app *testApp
 	rec.step("connect", "Connect (replaced by LocalExecutor on the tablet; kept to show the probes reManager runs at start)", func() {
 		app = connectSavedDevice(t, tablet)
@@ -104,11 +229,12 @@ func TestPortFlowConnectAndDevice(t *testing.T) {
 	})
 }
 
-func TestPortFlowConfig(t *testing.T) {
-	requireDocker(t)
-	tablet := startFakeTablet(t, fakeTabletOptions{})
+func TestPortFlowConfig(t *testing.T) { forEachTransport(t, portFlowConfig) }
+
+func portFlowConfig(t *testing.T, transport string) {
+	tablet := portTablet(t, fakeTabletOptions{}, transport)
 	app := connectApp(t, tablet)
-	rec := newFlowRecorder(t, tablet, "02-config")
+	rec := newFlowRecorder(t, tablet, "02-config", transport)
 	rec.step("disable automatic os updates", "PackagesService.RunSystemTask(disable-updates)", func() {
 		requireOperationOK(t, "disable updates", runSystemTask(t, app, "disable-updates"))
 	})
@@ -147,10 +273,11 @@ func TestPortFlowConfig(t *testing.T) {
 	})
 }
 
-func TestPortFlowMods(t *testing.T) {
-	requireDocker(t)
-	tablet, app := vellumTablet(t)
-	rec := newFlowRecorder(t, tablet, "03-mods")
+func TestPortFlowMods(t *testing.T) { forEachTransport(t, portFlowMods) }
+
+func portFlowMods(t *testing.T, transport string) {
+	tablet, app := portVellumTablet(t, transport)
+	rec := newFlowRecorder(t, tablet, "03-mods", transport)
 	small := modsSmallMod(t, app)
 	hashtable := modsHashtableMod(t, app)
 	upgradable, older := modsUpgradableMod(t, app)
@@ -222,12 +349,13 @@ func TestPortFlowMods(t *testing.T) {
 	})
 }
 
-func TestPortFlowCancel(t *testing.T) {
-	requireDocker(t)
-	tablet := startFakeTablet(t, fakeTabletOptions{stepSeconds: 2})
+func TestPortFlowCancel(t *testing.T) { forEachTransport(t, portFlowCancel) }
+
+func portFlowCancel(t *testing.T, transport string) {
+	tablet := portTablet(t, fakeTabletOptions{stepSeconds: 2}, transport)
 	app := connectApp(t, tablet)
 	modsProxyMode(t, app, false)
-	rec := newFlowRecorder(t, tablet, "04-cancel")
+	rec := newFlowRecorder(t, tablet, "04-cancel", transport)
 	packages := []string{"stop-one", "stop-two", "stop-three"}
 	rec.step("install, then cancel during the second mod", "PackagesService.InstallPackages; OperationsService.CancelOperation", func() {
 		run := runOp(t, app, time.Minute, nil, func(id string) {

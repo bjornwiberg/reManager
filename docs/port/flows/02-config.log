@@ -1,13 +1,13 @@
 # Flow: 02-config
-# Recorded against scripts/fake-remarkable (Paper Pro, OS 3.26.0.68) by TestPortFlowConfig.
+# Recorded against scripts/fake-remarkable (Paper Pro, OS 3.26.0.68) over sshd by TestPortFlowConfig/sshd.
 # Each step lists the service calls made, then every command the tablet received, in order.
 # The timestamp column of the fake tablet's log is dropped so re-recording gives a stable diff.
 
 ## disable automatic os updates
 # calls: PackagesService.RunSystemTask(disable-updates)
 internal-sftp
-PATH=/usr/local/sbin:/usr/sbin:/sbin:/usr/local/bin:/usr/bin:/bin:$PATH swupdate -g
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; test -x /home/root/.vellum/bin/vellum && echo yes || echo no
+PATH=/usr/local/sbin:/usr/sbin:/sbin:/usr/local/bin:/usr/bin:/bin:$PATH swupdate -g
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum info -q
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; echo "[DEBUG] Current root mount state:" && grep ' / ' /proc/mounts && echo "[DEBUG] Checking if root is rw..." && if grep -q ' / .*\brw\b' /proc/mounts; then echo "[DEBUG] Root is already rw"; else echo "[DEBUG] Remounting root as rw..." && mount -o remount,rw / && echo "[DEBUG] Root remounted as rw"; fi && sleep 1
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum reenable status

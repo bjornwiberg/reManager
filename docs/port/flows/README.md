@@ -9,6 +9,8 @@ Reference for what the on-device backend must do: for each v1 flow, the service 
 | `03-mods.log` | list and search, details, favorites and follows, simulate install, install with hashtable rebuild and start prompt, simulate uninstall, uninstall, upgrade candidates, upgrade one, upgrade all, maintenance commands |
 | `04-cancel.log` | install of three mods, stopped during the second |
 
+Each flow runs twice: over the tablet's sshd (logs in this directory) and over `internal/localssh` running inside the tablet, as the on-device backend will (logs in `localssh/`). The two sets list the same commands per step, apart from background work.
+
 Re-record (needs Docker and network access for the Vellum index):
 
 ```sh

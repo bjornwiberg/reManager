@@ -1,18 +1,18 @@
 # Flow: 04-cancel
-# Recorded against scripts/fake-remarkable (Paper Pro, OS 3.26.0.68) by TestPortFlowCancel.
+# Recorded against scripts/fake-remarkable (Paper Pro, OS 3.26.0.68) over sshd by TestPortFlowCancel/sshd.
 # Each step lists the service calls made, then every command the tablet received, in order.
 # The timestamp column of the fake tablet's log is dropped so re-recording gives a stable diff.
 
 ## install, then cancel during the second mod
 # calls: PackagesService.InstallPackages; OperationsService.CancelOperation
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum info -q
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum reenable status
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; grep REMARKABLE_RELEASE_VERSION /usr/share/remarkable/update.conf
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum list -I
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; test -f /home/root/xovi/exthome/qt-resource-rebuilder/hashtab && echo yes || echo no
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; hexdump -v -e '1/1 "%02x"' -n 128 /home/root/xovi/exthome/qt-resource-rebuilder/hashtab
-export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum list -I
-export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl is-enabled update-engine.service
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; echo remanager-pid:$$; /home/root/.vellum/bin/vellum add 'stop-one' 'stop-two' 'stop-three'
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl is-enabled update-engine.service
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl is-active update-engine.service
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; grep -m1 '^AutoUpdate=' /home/root/.config/remarkable/xochitl.conf
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl is-active xochitl; echo @@launcherctl@@; [ -x /home/root/.vellum/bin/launcherctl ] && /home/root/.vellum/bin/launcherctl active-launcher 2>/dev/null; echo @@launcherctl@@; [ -x /home/root/.vellum/bin/launcherctl ] && /home/root/.vellum/bin/launcherctl current-launcher 2>/dev/null
@@ -24,5 +24,5 @@ internal-sftp
 PATH=/usr/local/sbin:/usr/sbin:/sbin:/usr/local/bin:/usr/bin:/bin:$PATH swupdate -g
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; grep '^RELEASE_VERSION=' /usr/share/remarkable/update.conf 2>/dev/null
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; cat /home/root/.vellum/state/osver 2>/dev/null
-export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; pids=$(cat /proc/[0-9]*/stat 2>/dev/null | awk -v root=137 '{parent[$1] = $4} END {for (p in parent) {q = p; while (q != root && (q in parent)) q = parent[q]; if (q == root) print p}}'); [ -z "$pids" ] || kill -TERM $pids 2>/dev/null; echo $pids
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; pids=$(cat /proc/[0-9]*/stat 2>/dev/null | awk -v root=125 '{parent[$1] = $4} END {for (p in parent) {q = p; while (q != root && (q in parent)) q = parent[q]; if (q == root) print p}}'); [ -z "$pids" ] || kill -TERM $pids 2>/dev/null; echo $pids
 export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum list -I

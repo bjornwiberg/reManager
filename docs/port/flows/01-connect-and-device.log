@@ -1,5 +1,5 @@
 # Flow: 01-connect-and-device
-# Recorded against scripts/fake-remarkable (Paper Pro, OS 3.26.0.68) by TestPortFlowConnectAndDevice.
+# Recorded against scripts/fake-remarkable (Paper Pro, OS 3.26.0.68) over sshd by TestPortFlowConnectAndDevice/sshd.
 # Each step lists the service calls made, then every command the tablet received, in order.
 # The timestamp column of the fake tablet's log is dropped so re-recording gives a stable diff.
 
