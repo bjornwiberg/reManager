@@ -1,0 +1,315 @@
+import QtQuick
+import "components"
+import "views"
+import "lib/timezones.mjs" as Timezones
+
+// reManager on the tablet. AppLoad loads this file (manifest.json "entry"); the backend (backend/entry) does the work. Root contract
+// (AppLoad README): signal close, function unloading().
+Rectangle {
+    id: root
+    objectName: "root"
+    width: 1620
+    height: 2160
+    color: Theme.paper
+
+    signal close()
+
+    property string section: "mods"
+    property string detailName: ""
+    property string overlay: ""          // "", changes, applying
+    property string flashText: ""
+
+    Binding { target: Theme; property: "u"; value: root.width / 810 }
+
+    // AppLoad calls this before it unloads the frontend. Stop the backend too, unless something runs: then it finishes on its own
+    // ("Close, keep installing") and the result is shown next time (handover, M4).
+    function unloading() {
+        if (!app.applying && !(app.operation && !app.operation.done))
+            backend.terminate()
+    }
+
+    function requestClose() {
+        if (app.applying || (app.operation && !app.operation.done))
+            closeDialog.shown = true
+        else
+            root.close()
+    }
+
+    function showQr(title, url) {
+        qrDialog.title = title
+        qrDialog.url = url
+        qrDialog.shown = true
+    }
+
+    Backend { id: backend }
+    AppState {
+        id: app
+        backend: backend
+        onFlash: function(message) { root.flashText = message; flashTimer.restart() }
+        onApplyingChanged: if (applying) root.overlay = "applying"
+    }
+    Timer { id: flashTimer; interval: 4000; onTriggered: root.flashText = "" }
+
+    // Header.
+    Column {
+        id: header
+        x: Theme.px(Theme.gutter); y: Theme.px(28)
+        width: parent.width - Theme.px(Theme.gutter * 2)
+        spacing: Theme.px(18)
+        Item {
+            width: parent.width
+            height: Theme.px(56)
+            Column {
+                spacing: Theme.px(2)
+                Label { text: "reManager"; size: 36; bold: true }
+                Label { objectName: "device-name"; text: app.deviceName; size: 17; muted: true }
+            }
+            Button {
+                objectName: "close-button"
+                anchors.right: parent.right
+                text: "Close"; icon: "close"
+                onClicked: root.requestClose()
+            }
+        }
+        Segmented {
+            width: parent.width
+            current: root.section
+            options: [{ key: "mods", label: "Mods" }, { key: "system", label: "System", badge: app.autoUpdatesOn ? 1 : 0 }]
+            onPicked: function(key) { root.section = key }
+        }
+    }
+
+    // The last result, until dismissed, when nothing runs.
+    Rectangle {
+        id: resultBanner
+        objectName: "result-banner"
+        visible: !app.applying && !!app.applyResult && root.overlay === ""
+        anchors.top: header.bottom; anchors.topMargin: visible ? Theme.px(18) : 0
+        x: header.x; width: header.width
+        height: visible ? Theme.px(84) : 0
+        radius: Theme.px(12); border.color: Theme.ink; border.width: Theme.px(app.applyResult && app.applyResult.outcome !== "succeeded" ? 3 : 1.5)
+        Column {
+            anchors.left: parent.left; anchors.leftMargin: Theme.px(20)
+            anchors.right: dismiss.left; anchors.rightMargin: Theme.px(12)
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.px(4)
+            Label {
+                size: 18; bold: true
+                text: !app.applyResult ? "" : app.applyResult.outcome === "succeeded" ? "Last changes applied"
+                    : app.applyResult.outcome === "stopped" ? "Last changes stopped" : "Last changes failed"
+            }
+            Label {
+                size: 16; color: Theme.body; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap
+                text: !app.applyResult ? "" : app.applyResult.outcome === "failed" ? app.applyResult.error
+                    : app.applyResult.finishedAt ? "Finished " + new Date(app.applyResult.finishedAt).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
+            }
+        }
+        MouseArea { anchors.left: parent.left; anchors.right: dismiss.left; anchors.top: parent.top; anchors.bottom: parent.bottom; onClicked: root.overlay = "applying" }
+        IconButton { id: dismiss; objectName: "dismiss-result"; icon: "close"; name: "Dismiss message"
+            anchors.right: parent.right; anchors.rightMargin: Theme.px(14); anchors.verticalCenter: parent.verticalCenter
+            onClicked: app.dismissResult() }
+    }
+
+    Item {
+        id: content
+        anchors.top: resultBanner.bottom; anchors.topMargin: Theme.px(18)
+        anchors.bottom: changesBar.top; anchors.bottomMargin: Theme.px(12)
+        x: header.x; width: header.width
+        ModsView {
+            objectName: "mods-view"
+            anchors.fill: parent
+            visible: root.section === "mods"
+            app: app
+            onOpened: function(name) { root.detailName = name }
+        }
+        SystemView {
+            objectName: "system-view"
+            anchors.fill: parent
+            visible: root.section === "system"
+            app: app
+            onChooseTimezone: timezoneDialog.shown = true
+            onShowCommands: commandsDialog.shown = true
+        }
+    }
+
+    ChangesBar {
+        id: changesBar
+        anchors.bottom: parent.bottom
+        width: parent.width
+        visible: root.section === "mods" && app.planCount > 0 && !app.applying
+        count: app.planCount
+        detail: app.solving ? "Checking…" : app.planDetail
+        canApply: app.canApply
+        onReview: root.overlay = "changes"
+        onApply: app.apply()
+    }
+
+    Rectangle {
+        objectName: "flash"
+        visible: root.flashText !== ""
+        anchors.bottom: changesBar.visible ? changesBar.top : parent.bottom; anchors.bottomMargin: Theme.px(16)
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(parent.width - Theme.px(80), flashLabel.implicitWidth + Theme.px(40))
+        height: flashLabel.implicitHeight + Theme.px(24)
+        radius: Theme.px(10); color: Theme.ink; z: 50
+        Label { id: flashLabel; anchors.centerIn: parent; text: root.flashText; color: Theme.paper; size: 17; width: Math.min(implicitWidth, root.width - Theme.px(120)) }
+    }
+
+    // Full screens.
+    ModDetailsView {
+        objectName: "details-view"
+        anchors.fill: parent
+        visible: root.detailName !== "" && root.overlay === ""
+        z: 10
+        app: app
+        name: root.detailName
+        onBack: root.detailName = ""
+        onShowQr: function(title, url) { root.showQr(title, url) }
+    }
+    ChangesView {
+        objectName: "changes-view"
+        anchors.fill: parent
+        visible: root.overlay === "changes"
+        z: 20
+        app: app
+        onBack: root.overlay = ""
+        onApplied: root.overlay = "applying"
+    }
+    ApplyingView {
+        objectName: "applying-view"
+        anchors.fill: parent
+        visible: root.overlay === "applying"
+        z: 20
+        app: app
+        onDone: root.overlay = ""
+        onCloseKeepGoing: root.close()
+    }
+
+    // A question an operation asks: the backend's dialog request (op:prompt).
+    Dialog {
+        id: promptDialog
+        objectName: "prompt-dialog"
+        shown: !!app.prompt
+        title: app.prompt ? app.prompt.request.title : ""
+        message: app.prompt ? [app.prompt.request.message, app.prompt.request.note].filter(function(t) { return !!t }).join("\n\n") : ""
+        buttons: [
+            Repeater {
+                model: app.prompt ? (app.prompt.request.actions || []) : []
+                delegate: Button { objectName: "prompt-action-" + modelData.id; text: modelData.label; primary: modelData.id === app.prompt.request.primaryAction
+                    onClicked: app.respond(modelData.id) }
+            },
+            Button {
+                objectName: "prompt-confirm"
+                visible: !!app.prompt && (app.prompt.request.actions || []).length === 0
+                text: app.prompt && app.prompt.request.confirmText ? app.prompt.request.confirmText : "OK"
+                primary: true
+                onClicked: app.respond("confirm")
+            },
+            Button {
+                objectName: "prompt-cancel"
+                visible: !!app.prompt && !app.prompt.request.infoOnly
+                text: app.prompt && app.prompt.request.cancelText ? app.prompt.request.cancelText : "Cancel"
+                onClicked: app.respond("cancel")
+            }
+        ]
+    }
+
+    Dialog {
+        id: qrDialog
+        objectName: "qr-dialog"
+        property string url: ""
+        message: "Scan with a phone to open " + url
+        QrCode { objectName: "qr-code"; text: qrDialog.url; width: Theme.px(360); anchors.horizontalCenter: parent.horizontalCenter }
+        buttons: [Button { objectName: "qr-close"; text: "Close"; primary: true; onClicked: qrDialog.shown = false }]
+    }
+
+    Dialog {
+        id: closeDialog
+        objectName: "close-dialog"
+        title: "Changes are being applied"
+        message: "You can close reManager and the changes carry on. The interface restarts once they finish, and the result is shown when you open reManager again."
+        buttons: [
+            Button { objectName: "close-keep-going"; text: "Close, keep installing"; primary: true; onClicked: { closeDialog.shown = false; root.close() } },
+            Button { objectName: "close-stay"; text: "Stay"; onClicked: closeDialog.shown = false }
+        ]
+    }
+
+    Dialog {
+        id: operationDialog
+        objectName: "operation-dialog"
+        shown: !!app.operation && !operationDismissed
+        property bool operationDismissed: false
+        property string operationId: app.operation ? app.operation.id : ""
+        onOperationIdChanged: operationDismissed = false
+        title: app.operation ? (app.operation.done ? (app.operation.ok ? "Done" : "Failed") : app.operation.title) : ""
+        message: app.operation ? (app.operation.done ? (app.operation.ok ? app.operation.title + ": finished." : app.operation.error) : "Working…") : ""
+        buttons: [Button { objectName: "operation-close"; visible: !!app.operation && app.operation.done; text: "Close"; primary: true
+            onClicked: operationDialog.operationDismissed = true }]
+    }
+
+    Dialog {
+        id: timezoneDialog
+        objectName: "timezone-dialog"
+        title: "Time zone"
+        message: "Choose the tablet's time zone. Now: " + (app.timezone.deviceTimezone || "UTC")
+        property int page: 0
+        readonly property int perPage: 12
+        Flow {
+            width: parent.width
+            spacing: Theme.px(10)
+            Repeater {
+                // The desktop's list (frontend/src/lib/timezones.ts), a page at a time.
+                model: Timezones.IANA_TIMEZONES.slice(timezoneDialog.page * timezoneDialog.perPage, (timezoneDialog.page + 1) * timezoneDialog.perPage)
+                delegate: Button {
+                    objectName: "tz-" + modelData
+                    text: modelData
+                    onClicked: {
+                        timezoneDialog.shown = false
+                        app.call("DeviceService.SaveDeviceTimezone", [modelData])
+                        app.runOperation("Setting the time zone", "DeviceService.SetDeviceTimezone", [modelData, app.device])
+                    }
+                }
+            }
+        }
+        Pager {
+            anchors.horizontalCenter: parent.horizontalCenter
+            page: timezoneDialog.page
+            pages: Math.ceil(Timezones.IANA_TIMEZONES.length / timezoneDialog.perPage)
+            onMoved: function(p) { timezoneDialog.page = p }
+        }
+        buttons: [Button { text: "Cancel"; onClicked: timezoneDialog.shown = false }]
+    }
+
+    Dialog {
+        id: commandsDialog
+        objectName: "commands-dialog"
+        title: "Mod commands"
+        message: "Commands that installed mods offer."
+        Column {
+            width: parent.width
+            spacing: Theme.px(10)
+            Repeater {
+                model: Object.keys(app.maintenance).filter(function(pkg) { return app.installed[pkg] !== undefined })
+                delegate: Flow {
+                    id: commandRow
+                    property string pkg: modelData
+                    width: parent.width
+                    spacing: Theme.px(10)
+                    Label { text: commandRow.pkg; size: 18; bold: true; width: parent.width }
+                    Repeater {
+                        model: app.maintenance[commandRow.pkg]
+                        delegate: Button {
+                            objectName: "command-" + modelData.id
+                            text: modelData.label
+                            onClicked: {
+                                commandsDialog.shown = false
+                                app.runOperation(modelData.progressLabel || modelData.label, "PackagesService.RunMaintenanceCommand", [commandRow.pkg, modelData.id, app.device])
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        buttons: [Button { text: "Close"; onClicked: commandsDialog.shown = false }]
+    }
+}

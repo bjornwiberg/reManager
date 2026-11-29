@@ -11,13 +11,32 @@ QtObject {
     property var held: ({})
     property var heldCalls: []
 
+    // loadFixture sets responses from a file recorded by TestWriteQMLFixtures, plus what the bridge itself answers.
+    function loadFixture(url, overrides) {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", url, false)
+        xhr.send()
+        var r = JSON.parse(xhr.responseText).responses
+        r["Backend.Status"] = { version: "test", frontends: 1, operations: [], plan: null }
+        r["Backend.LastPlan"] = null
+        r["Backend.LastOperation"] = null
+        r["Backend.ClearLastPlan"] = null
+        for (var k in (overrides || {}))
+            r[k] = overrides[k]
+        responses = r
+    }
+
     function install() {
         FakeAppLoad.reset()
         calls = []
         heldCalls = []
+        queued = []
         FakeAppLoad.handler = handle
     }
 
+    // Answers wait for the next event-loop turn. Not one Qt.callLater per call: it runs only the last of several calls to the same
+    // function made in one turn, which would drop every answer but one.
+    property var queued: []
     function handle(type, contents) {
         if (type !== 1)
             return
@@ -27,7 +46,15 @@ QtObject {
             heldCalls.push(req)
             return
         }
-        Qt.callLater(answer, req)
+        queued.push(req)
+        Qt.callLater(flush)
+    }
+
+    function flush() {
+        var batch = queued
+        queued = []
+        for (var i = 0; i < batch.length; i++)
+            answer(batch[i])
     }
 
     function answer(req) {

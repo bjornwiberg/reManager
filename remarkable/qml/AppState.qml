@@ -1,0 +1,371 @@
+import QtQuick
+import "js/plan.mjs" as Plan
+import "lib/updates.mjs" as Updates
+
+// What the views show and do, kept in one place: loaded from the backend, updated from its events, and the staged plan.
+QtObject {
+    id: app
+
+    property var backend
+
+    // The tablet.
+    property string device: ""
+    property var deviceInfo: ({})
+    property string arch: ""
+    property var xochitl: ({})
+    property var updateService: ({})
+    property var timezone: ({})
+    property var systemTasks: []
+    property var maintenance: ({})
+
+    // Mods.
+    property var packages: []
+    property var installed: ({})
+    property var upgrades: ({})
+    property var favorites: []
+    property bool catalogLoading: false
+    property bool catalogFailed: false
+
+    // The staged changes and what Vellum says about them.
+    property var plan: Plan.emptyPlan()
+    property var installResolution: null
+    property var removalResolution: null
+    property bool solving: false
+    property string planError: ""
+
+    // Applying them (Backend.ApplyPlan), and the last result.
+    property string planId: ""
+    property bool applying: false
+    property var applyRequest: null
+    property string applyPhase: ""
+    property var progress: ({ running: [], done: [], failed: [] })
+    property var output: []
+    property var applyResult: null
+    property bool stopRequested: false
+
+    // A question an operation asks (op:prompt), and a single operation from the System view.
+    property var prompt: null
+    property var operation: null
+    property var lastOperation: null
+
+    signal flash(string message)
+
+    readonly property string deviceName: ({
+        "rm1": "reMarkable 1", "rm2": "reMarkable 2", "rmpp": "Paper Pro", "rmppm": "Paper Pro Move", "rmppure": "Paper Pure"
+    })[device] || (deviceInfo.machine || "")
+    readonly property string firmware: deviceInfo.firmware || ""
+    readonly property var resolution: ({
+        implied: installResolution ? installResolution.implied : [],
+        impliedUpgrades: installResolution ? installResolution.impliedUpgrades : {},
+        questions: installResolution ? installResolution.questions : [],
+        conflict: installResolution ? installResolution.conflict : null,
+        waiting: installResolution ? installResolution.waiting : [],
+        impliedRemovals: removalResolution ? removalResolution.implied : []
+    })
+    readonly property int planCount: Plan.count(plan)
+    readonly property string planDetail: Plan.detail(plan, resolution)
+    readonly property bool canApply: planCount > 0 && !applying && !solving && !resolution.conflict && resolution.questions.length === 0
+    readonly property int upgradeCount: Object.keys(upgrades || {}).length
+    readonly property int installedCount: Object.keys(installed || {}).length
+    readonly property bool autoUpdatesOn: !!(updateService && updateService.enabled)
+
+    function call(method, args, onResult, onError) {
+        backend.call(method, args || [], onResult, onError || function(e) { console.warn(method + ": " + e.message) })
+    }
+
+    // ctx for plan.mjs: calls as Promises.
+    function promiseCall(method, args) {
+        return new Promise(function(resolve, reject) { backend.call(method, args, resolve, reject) })
+    }
+
+    function load() {
+        call("ConnectionService.GetCurrentConnection", [], function(c) {
+            if (c && c.deviceType)
+                device = c.deviceType
+            loadDevice()
+        })
+        call("Backend.Status", [], resumeFrom)
+        call("Backend.LastPlan", [], function(r) { if (r && !applying) applyResult = r })
+        call("Backend.LastOperation", [], function(r) { lastOperation = r })
+        call("OperationsService.PendingOperationPrompt", [], function(p) { if (p) prompt = p })
+        loadInstalled()
+        call("PackagesService.GetFavorites", [], function(f) { favorites = f || [] })
+        loadSystem()
+    }
+
+    function loadDevice() {
+        call("DeviceService.GetDeviceInfo", [], function(info) {
+            deviceInfo = info || {}
+            if (!device)
+                return
+            call("DeviceService.GetDeviceArchitecture", [device], function(a) { arch = a; loadCatalog() })
+        })
+    }
+
+    function loadCatalog() {
+        if (!device || !arch)
+            return
+        catalogLoading = true
+        call("PackagesService.GetPackages", [device, firmware, arch], function(list) {
+            packages = list || []
+            catalogLoading = false
+        }, function(e) { catalogLoading = false; console.warn("GetPackages: " + e.message) })
+        call("PackagesService.CatalogLoadFailed", [], function(failed) { catalogFailed = !!failed })
+    }
+
+    function refreshCatalog() {
+        catalogLoading = true
+        call("PackagesService.RefreshMetadata", [], function() { loadCatalog(); loadInstalled() }, function(e) {
+            catalogLoading = false
+            flash("Could not refresh the catalog: " + e.message)
+        })
+    }
+
+    function loadInstalled() {
+        call("PackagesService.GetInstalledPackagesWithVersions", [], function(i) { installed = i || {}; resolveSoon() })
+        call("PackagesService.GetUpgradeCandidates", [], function(u) { upgrades = u || {} })
+    }
+
+    function loadSystem() {
+        call("DeviceService.GetXochitlStatus", [], function(s) { xochitl = s || {} })
+        call("DeviceService.GetUpdateServiceStatus", [], function(s) { updateService = s || {} })
+        call("DeviceService.GetTimezoneStatus", [], function(s) { timezone = s || {} })
+        call("PackagesService.GetSystemTasksInfo", [], function(t) { systemTasks = t || [] })
+        call("PackagesService.GetAllMaintenanceCommands", [], function(m) { maintenance = m || {} })
+    }
+
+    // resumeFrom picks up a plan that was running when this frontend attached.
+    function resumeFrom(status) {
+        if (!status || !status.plan)
+            return
+        planId = status.plan.id
+        applyRequest = status.plan.request
+        applyPhase = status.plan.phase
+        applying = true
+        stopRequested = !!status.plan.stopping
+        applyResult = null
+        for (var i = 0; i < status.operations.length; i++) {
+            var op = status.operations[i]
+            if (op.prompt)
+                prompt = op.prompt
+        }
+    }
+
+    // Staging. Each change re-resolves the plan after a pause, as the desktop does.
+    function setPlan(result) {
+        if (result.error)
+            showError(result.error)
+        if (result.plan !== plan) {
+            plan = result.plan
+            resolveSoon()
+        }
+    }
+
+    function showError(message) {
+        planError = message
+        flash(message)
+    }
+
+    function isStaged(list, name) { return plan[list].indexOf(name) >= 0 }
+    function toggleInstall(name) { setPlan(Plan.toggleInstall(plan, name, {})) }
+    function toggleRemoval(name) { setPlan(Plan.toggleRemoval(plan, name)) }
+    function toggleUpgrade(name) { setPlan(Plan.toggleUpgrade(plan, name)) }
+    function upgradeAll() { setPlan({ plan: Plan.upgradeAll(plan, upgrades, installed, packages), error: "" }) }
+    function takeOut(name) {
+        var next = Plan.unqueue(plan, [name])
+        setPlan({ plan: next, error: "" })
+    }
+    function clearPlan() { setPlan({ plan: Plan.clearAll(), error: "" }) }
+    function answer(answerObject) { setPlan({ plan: Plan.answerQuestion(plan, answerObject), error: "" }) }
+
+    // The action a mod row offers for a mod in its current state.
+    function actionFor(name) {
+        if (isStaged("install", name)) return "added"
+        if (isStaged("remove", name)) return "removing"
+        if (isStaged("upgrade", name)) return "upgrading"
+        if (installed[name] !== undefined) return "remove"
+        return "add"
+    }
+    function act(name) {
+        var action = actionFor(name)
+        if (action === "add" || action === "added") toggleInstall(name)
+        else if (action === "remove" || action === "removing") toggleRemoval(name)
+        else if (action === "upgrading") toggleUpgrade(name)
+    }
+
+    function isFavorite(name) { return favorites.indexOf(name) >= 0 }
+    function toggleFavorite(name) {
+        call("PackagesService.ToggleFavorite", [name], function(starred) {
+            var next = favorites.filter(function(n) { return n !== name })
+            if (starred) next.push(name)
+            favorites = next
+        })
+    }
+
+    function packageNamed(name) {
+        for (var i = 0; i < packages.length; i++)
+            if (packages[i].name === name) return packages[i]
+        return null
+    }
+
+    property Timer resolveTimer: Timer {
+        interval: 400
+        onTriggered: app.resolve()
+    }
+    function resolveSoon() {
+        if (!device)
+            return
+        solving = Plan.count(plan) > 0
+        resolveTimer.restart()
+    }
+
+    property int resolveGeneration: 0
+    function resolve() {
+        var generation = ++resolveGeneration
+        var snapshot = plan
+        var ctx = { call: promiseCall, device: device, installed: installed }
+        Plan.resolveInstalls(snapshot, ctx).then(function(r) {
+            if (generation !== resolveGeneration)
+                return null
+            if (r.pruned) {
+                var pruned = Plan.emptyPlan()
+                pruned.install = snapshot.install; pruned.remove = snapshot.remove; pruned.upgrade = snapshot.upgrade; pruned.answers = r.answers
+                plan = pruned
+                resolve()
+                return null
+            }
+            installResolution = r
+            if (!r.conflict) planError = ""
+            return Plan.resolveRemovals(snapshot, ctx, Plan.solvableInstalls(snapshot, r))
+        }).then(function(removal) {
+            if (generation !== resolveGeneration || removal === null)
+                return
+            removalResolution = removal
+            solving = false
+        }, function(e) {
+            if (generation === resolveGeneration) solving = false
+            console.warn("plan check failed: " + (e && e.message ? e.message : e))
+        })
+    }
+
+    // Applying.
+    function apply() {
+        if (!canApply)
+            return
+        var request = Plan.applyRequest(plan, installResolution, removalResolution, { device: device, osMismatch: false })
+        applyRequest = request
+        applyResult = null
+        progress = { running: [], done: [], failed: [] }
+        output = []
+        stopRequested = false
+        call("Backend.ApplyPlan", [request], function(id) {
+            planId = id
+            applying = true
+        }, function(e) { showError(e.message) })
+    }
+
+    function stop() {
+        if (!applying) return
+        stopRequested = true
+        call("Backend.StopPlan", [planId])
+    }
+
+    function dismissResult() {
+        applyResult = null
+        call("Backend.ClearLastPlan", [])
+    }
+
+    function respond(response) {
+        if (!prompt) return
+        call("OperationsService.RespondToOperation", [prompt.id, response])
+        prompt = null
+    }
+
+    // A single operation (System view): restart the interface, rescan, sleep screen, time zone, automatic updates, mod commands.
+    property int operationCounter: 0
+    function runOperation(title, method, argsAfterId) {
+        var id = "op-" + Date.now() + "-" + (++operationCounter)
+        operation = { id: id, title: title, output: "", done: false, ok: false, error: "" }
+        call(method, [id].concat(argsAfterId || []), null, function(e) {
+            operation = { id: id, title: title, output: "", done: true, ok: false, error: e.message }
+        })
+    }
+
+    function inPlan(id) { return planId !== "" && id.indexOf(planId + "-") === 0 }
+
+    function handleEvent(name, data) {
+        switch (name) {
+        case "backend:hello":
+            load()
+            break
+        case "metadata:loaded":
+            loadCatalog()
+            break
+        case "vellum:ready":
+            loadInstalled()
+            break
+        case "op:progress":
+            if (inPlan(data.id) && data.progress) {
+                var p = data.progress, next = { running: [], done: progress.done.slice(), failed: progress.failed.slice() }
+                if (p.message) appendOutput(p.message)
+                if (p.component) {
+                    if (p.status === "completed") { if (next.done.indexOf(p.component) < 0) next.done.push(p.component) }
+                    else if (p.status === "error") { if (next.failed.indexOf(p.component) < 0) next.failed.push(p.component) }
+                    else next.running = [p.component]
+                }
+                progress = next
+            }
+            break
+        case "op:output":
+            if (inPlan(data.id) && !data.hook) appendOutput(data.text)
+            else if (operation && data.id === operation.id) operation = Object.assign({}, operation, { output: operation.output + data.text })
+            break
+        case "op:prompt":
+            prompt = data
+            break
+        case "backend:auto-answered":
+            if (prompt && prompt.id === data.id) prompt = null
+            break
+        case "op:done":
+            if (prompt && prompt.id === data.id) prompt = null
+            if (operation && data.id === operation.id) {
+                operation = Object.assign({}, operation, { done: true, ok: data.ok, error: data.error || "" })
+                loadSystem()
+            }
+            break
+        case "plan:phase":
+            if (data.planId === planId || !planId) { planId = data.planId; applyPhase = data.phase; applying = true }
+            break
+        case "plan:done":
+            finishPlan(data)
+            break
+        }
+    }
+
+    function appendOutput(text) {
+        if (!text) return
+        var lines = output.concat(String(text).replace(/\n$/, "").split("\n"))
+        output = lines.length > 500 ? lines.slice(lines.length - 500) : lines
+    }
+
+    function finishPlan(done) {
+        applying = false
+        applyResult = done
+        applyPhase = ""
+        var applied = []
+        var req = done.request || {}
+        if (done.done.indexOf("remove") >= 0) applied = applied.concat(req.remove || [])
+        if (done.done.indexOf("upgrade") >= 0) applied = applied.concat(req.upgrade || [])
+        if (done.done.indexOf("install") >= 0) applied = applied.concat(req.install || [])
+        plan = Plan.unqueue(plan, applied)
+        installResolution = null
+        removalResolution = null
+        loadInstalled()
+        loadSystem()
+    }
+
+    property Connections events: Connections {
+        target: app.backend
+        function onEvent(name, data) { app.handleEvent(name, data) }
+    }
+}

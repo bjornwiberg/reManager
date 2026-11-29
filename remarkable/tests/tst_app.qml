@@ -1,0 +1,296 @@
+import QtQuick
+import QtTest
+import net.asivery.AppLoad 1.0
+import ".."
+import "../qml"
+
+// The whole frontend against recorded responses (fixtures/demo.json): what a user sees and does. TestCase itself is invisible, so the
+// frontend goes on the visible stage around it.
+Item {
+    id: stage
+    width: 810
+    height: 1080
+
+TestCase {
+    id: testCase
+    name: "App"
+    when: windowShown
+
+    FakeBackend { id: fake }
+    Component { id: mainComponent; Main { width: 810; height: 1080 } }
+
+    property var installedFixture: ({})
+
+    function start(overrides) {
+        fake.install()
+        var base = { "ConnectionService.GetCurrentConnection": { deviceType: "rmppure", deviceId: "demo" } }
+        for (var k in (overrides || {})) base[k] = overrides[k]
+        fake.loadFixture(Qt.resolvedUrl("fixtures/demo.json"), base)
+        installedFixture = fake.responses["PackagesService.GetInstalledPackagesWithVersions"]
+        var root = createTemporaryObject(mainComponent, stage)
+        fake.sayHello(0)
+        tryVerify(function() { return fake.callsTo("PackagesService.GetPackages").length > 0 }, 3000)
+        tryVerify(function() { return root.children.length > 0 && findChild(root, "mods-view") !== null })
+        wait(50)
+        return root
+    }
+
+    function app(root) { return findChild(root, "mods-view").app }
+    function packages() { return fake.responses["PackagesService.GetPackages"] }
+    // notInstalledFromFixture is notInstalled before start(), read straight from the fixture file.
+    function notInstalledFromFixture() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", Qt.resolvedUrl("fixtures/demo.json"), false)
+        xhr.send()
+        var r = JSON.parse(xhr.responseText).responses
+        var installed = r["PackagesService.GetInstalledPackagesWithVersions"]
+        var list = r["PackagesService.GetPackages"]
+        for (var i = 0; i < list.length; i++)
+            if (installed[list[i].name] === undefined && !list[i].hidden) return list[i].name
+        return ""
+    }
+    function notInstalled() {
+        var list = packages()
+        for (var i = 0; i < list.length; i++)
+            if (installedFixture[list[i].name] === undefined && !list[i].hidden) return list[i].name
+        return ""
+    }
+    // within finds a named item inside a named container, as rows of the same mod appear in several views.
+    function within(root, container, name) {
+        return findChild(findChild(root, container), name)
+    }
+    function searchFor(root, text) {
+        findChild(root, "search-input").text = text
+        wait(50)
+    }
+    function plainSim(name) {
+        return { "PackagesService.SimulateInstall": { packages: [name], requested: [name] }, "Backend.ApplyPlan": "plan-1" }
+    }
+    function clickIn(root, container, name) {
+        var item = within(root, container, name)
+        verify(item !== null, "no item " + name + " in " + container)
+        verify(item.visible, name + " is not visible")
+        settle(item)
+        mouseClick(item)
+        return item
+    }
+    // Positioners (Row, Column, Flow) place their children on the next frame, so a button that just appeared is not where it will be.
+    function settle(item) {
+        if (item.parent) waitForItemPolished(item.parent)
+        wait(30)
+    }
+    function click(root, name) {
+        var item = findChild(root, name)
+        verify(item !== null, "no item " + name)
+        verify(item.visible, name + " is not visible")
+        settle(item)
+        mouseClick(item)
+        return item
+    }
+
+    function test_loadsTheTabletAndTheCatalog() {
+        var root = start()
+        tryCompare(findChild(root, "device-name"), "text", "Paper Pure")
+        tryVerify(function() { return app(root).packages.length === packages().length })
+        compare(app(root).installedCount, Object.keys(installedFixture).length)
+        click(root, "tab-installed")
+        var installedList = findChild(root, "installed-list")
+        tryVerify(function() { return installedList.items.length === Object.keys(installedFixture).length })
+    }
+
+    function test_stagingAnInstallShowsTheChangesBar() {
+        var root = start(plainSim(notInstalledFromFixture()))
+        var name = notInstalled()
+        verify(name !== "")
+        searchFor(root, name)
+        tryVerify(function() { var a = within(root, "discover-list", "action-" + name); return a !== null && a.visible }, 3000)
+        clickIn(root, "discover-list", "action-" + name)
+        var bar = findChild(root, "changes-bar")
+        tryVerify(function() { return bar.visible })
+        compare(findChild(root, "changes-count").text, "1")
+        tryVerify(function() { return fake.callsTo("PackagesService.SimulateInstall").length > 0 }, 3000)
+        compare(fake.callsTo("PackagesService.SimulateInstall")[0].args[0], [name])
+        tryVerify(function() { return findChild(root, "changes-detail").text.indexOf("install") >= 0 }, 3000)
+        verify(within(root, "discover-list", "staged-" + name).visible, "the row shows the mod as added")
+    }
+
+    function test_stagingARemovalOfAnInstalledMod() {
+        var root = start({ "PackagesService.SimulateUninstall": { packages: ["koreader"], installFirst: false } })
+        click(root, "tab-installed")
+        tryVerify(function() { var a = within(root, "installed-list", "action-koreader"); return a !== null && a.visible }, 3000)
+        clickIn(root, "installed-list", "action-koreader")
+        tryCompare(findChild(root, "changes-detail"), "text", "1 removal", 3000)
+        compare(app(root).plan.remove, ["koreader"])
+    }
+
+    // The recorded simulation pulls in xovi-extensions, which asks whether to add its companion; Apply waits for the answer.
+    function test_aQuestionWaitsForAnAnswer() {
+        var root = start()
+        var name = notInstalled()
+        app(root).toggleInstall(name)
+        tryCompare(findChild(root, "changes-detail"), "text", "A question to answer", 3000)
+        verify(!app(root).canApply)
+        click(root, "changes-review")
+        verify(findChild(root, "questions").visible)
+        click(root, "gate-yes-xovi-extensions")
+        tryVerify(function() { return app(root).plan.answers.companions.indexOf("tripletap") >= 0 })
+        tryVerify(function() { return fake.callsTo("PackagesService.SimulateInstall").some(function(c) { return c.args[0].indexOf("tripletap") >= 0 }) }, 3000)
+    }
+
+    function test_aConflictBlocksApply() {
+        var root = start({ "PackagesService.SimulateInstall": { error: "unable to select packages", conflicts: [{ queueEntry: "a", package: "a", blocks: "b" }] } })
+        app(root).toggleInstall(notInstalled())
+        tryCompare(findChild(root, "changes-detail"), "text", "Remove one of the conflicting mods to apply.", 3000)
+        verify(!findChild(root, "changes-apply").enabled)
+        click(root, "changes-review")
+        verify(findChild(root, "conflict").visible)
+        verify(!findChild(root, "review-apply").enabled)
+    }
+
+    function test_applyRunsThePlanInTheBackendAndShowsTheResult() {
+        var root = start(plainSim(notInstalledFromFixture()))
+        var name = notInstalled()
+        app(root).toggleInstall(name)
+        tryVerify(function() { return app(root).canApply }, 3000)
+        click(root, "changes-apply")
+        tryVerify(function() { return fake.callsTo("Backend.ApplyPlan").length === 1 })
+        var request = fake.callsTo("Backend.ApplyPlan")[0].args[0]
+        compare(request.install, [name])
+        compare(request.device, "rmppure")
+        tryVerify(function() { return findChild(root, "applying-view").visible })
+        compare(findChild(root, "applying-title").text, "Applying changes")
+        verify(!findChild(root, "changes-bar").visible, "the bar hides while applying")
+
+        fake.emitEvent("plan:phase", { planId: "plan-1", phase: "install", operationId: "plan-1-install", names: [name] })
+        fake.emitEvent("op:progress", { id: "plan-1-install", progress: { component: name, index: 0, total: 1, status: "installing", message: "Installing " + name } })
+        tryCompare(findChild(findChild(root, "progress-" + name), "progress-state"), "text", "Working…")
+        verify(findChild(root, "applying-output").text.indexOf("Installing " + name) >= 0)
+        fake.emitEvent("op:progress", { id: "plan-1-install", progress: { component: name, index: 0, total: 1, status: "completed", message: "" } })
+        fake.emitEvent("plan:done", { planId: "plan-1", outcome: "succeeded", done: ["install"], request: request, startedAt: "2026-11-30T10:00:00Z", finishedAt: "2026-11-30T10:01:00Z" })
+        tryCompare(findChild(root, "applying-title"), "text", "Changes applied")
+        compare(app(root).planCount, 0, "applied changes leave the list")
+        click(root, "applying-done")
+        tryVerify(function() { return fake.callsTo("Backend.ClearLastPlan").length === 1 })
+        verify(!findChild(root, "applying-view").visible)
+    }
+
+    function test_aFailedPlanOffersRetry() {
+        var overrides = plainSim(notInstalledFromFixture())
+        overrides["Backend.ApplyPlan"] = "plan-2"
+        var root = start(overrides)
+        app(root).toggleInstall(notInstalled())
+        tryVerify(function() { return app(root).canApply }, 3000)
+        app(root).apply()
+        tryVerify(function() { return app(root).applying })
+        var request = fake.callsTo("Backend.ApplyPlan")[0].args[0]
+        fake.emitEvent("plan:done", { planId: "plan-2", outcome: "failed", phase: "install", error: "network down", done: [], request: request })
+        tryCompare(findChild(root, "applying-title"), "text", "Changes failed")
+        verify(findChild(root, "applying-detail").text.indexOf("network down") >= 0)
+        verify(findChild(root, "applying-retry").visible, "the changes stay staged for a retry")
+    }
+
+    // A frontend opened while the backend applies changes (after a xochitl restart) picks the plan up.
+    function test_resumesARunningPlan() {
+        var root = start({ "Backend.Status": { version: "test", frontends: 1, operations: [],
+            plan: { id: "plan-9", phase: "install", request: { device: "rmppure", remove: [], upgrade: [], install: ["x"], planned: { remove: [], upgrade: [], install: ["x"] } }, done: [] } } })
+        tryVerify(function() { return findChild(root, "applying-view").visible }, 3000)
+        verify(findChild(root, "progress-x") !== null)
+    }
+
+    function test_closeWhenIdleStopsTheBackend() {
+        var root = start()
+        var closed = false
+        root.close.connect(function() { closed = true })
+        click(root, "close-button")
+        verify(closed)
+        root.unloading()
+        compare(FakeAppLoad.terminateCount, 1)
+    }
+
+    function test_closeWhileApplyingKeepsTheBackend() {
+        var overrides = plainSim(notInstalledFromFixture())
+        overrides["Backend.ApplyPlan"] = "plan-3"
+        var root = start(overrides)
+        app(root).toggleInstall(notInstalled())
+        tryVerify(function() { return app(root).canApply }, 3000)
+        app(root).apply()
+        tryVerify(function() { return app(root).applying })
+        findChild(root, "applying-view").visible = false
+        var closed = false
+        root.close.connect(function() { closed = true })
+        root.overlay = ""
+        click(root, "close-button")
+        verify(!closed, "asks first")
+        verify(findChild(root, "close-dialog").visible)
+        click(root, "close-keep-going")
+        verify(closed)
+        root.unloading()
+        compare(FakeAppLoad.terminateCount, 0, "the backend keeps going")
+    }
+
+    function test_promptIsAnsweredWithTheChosenAction() {
+        var root = start({ "OperationsService.RespondToOperation": null })
+        fake.emitEvent("op:prompt", { id: "op-7", request: { title: "Hashtable rebuilt", message: "How should the interface start?", primaryAction: "start_with_mods",
+            cancelText: "Not now", actions: [{ id: "start_with_mods", label: "Start with mods" }, { id: "start_stock", label: "Start without mods" }] } })
+        tryVerify(function() { return findChild(root, "prompt-dialog").visible })
+        compare(findChild(findChild(root, "prompt-dialog"), "dialog-title").text, "Hashtable rebuilt")
+        click(root, "prompt-action-start_with_mods")
+        tryVerify(function() { return fake.callsTo("OperationsService.RespondToOperation").length === 1 })
+        compare(fake.callsTo("OperationsService.RespondToOperation")[0].args, ["op-7", "start_with_mods"])
+        verify(!findChild(root, "prompt-dialog").visible)
+    }
+
+    function test_systemViewTurnsOffAutomaticUpdates() {
+        var root = start({ "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true }, "PackagesService.RunSystemTask": null })
+        click(root, "segment-system")
+        tryVerify(function() { return findChild(root, "attention-updates").visible })
+        click(root, "disable-updates")
+        tryVerify(function() { return fake.callsTo("PackagesService.RunSystemTask").length === 1 })
+        var args = fake.callsTo("PackagesService.RunSystemTask")[0].args
+        compare(args[1], "disable-updates")
+        compare(args[2], "rmppure")
+        verify(findChild(root, "operation-dialog").visible)
+        fake.emitEvent("op:done", { id: args[0], ok: true })
+        tryCompare(findChild(findChild(root, "operation-dialog"), "dialog-title"), "text", "Done")
+        verify(findChild(root, "reenable-command").text === "vellum reenable", "the way back after an OS update is shown")
+    }
+
+    function test_modDetailsAndQr() {
+        var root = start({ "PackagesService.GetReadmeContent": "# Title\n\nSee [the docs](https://example.com/docs).", "PackagesService.GetPackageReleases": [] })
+        var list = packages(), name = ""
+        for (var i = 0; i < list.length && !name; i++) if (list[i].readmeUrl) name = list[i].name
+        verify(name !== "", "a fixture mod with a README")
+        root.detailName = name
+        var details = findChild(root, "details-view")
+        tryVerify(function() { return details.visible })
+        compare(findChild(details, "details-name").text, name)
+        tryVerify(function() { return details.readme.length === 2 })
+        if (findChild(details, "project-qr").visible) {
+            click(root, "project-qr")
+            verify(findChild(root, "qr-dialog").visible)
+            compare(findChild(root, "qr-code").error, "")
+            click(root, "qr-close")
+        }
+        click(root, "details-back")
+        verify(!details.visible)
+    }
+
+    function test_upgradeAllStagesEveryCandidate() {
+        var root = start()
+        click(root, "tab-upgrades")
+        tryVerify(function() { return findChild(root, "upgrade-all").visible })
+        click(root, "upgrade-all")
+        compare(app(root).plan.upgrade.sort(), Object.keys(fake.responses["PackagesService.GetUpgradeCandidates"]).sort())
+    }
+
+    function test_starsAreSavedThroughTheBackend() {
+        var root = start({ "PackagesService.ToggleFavorite": true })
+        var name = notInstalled()
+        searchFor(root, name)
+        tryVerify(function() { var a = within(root, "discover-list", "star-" + name); return a !== null && a.visible }, 3000)
+        clickIn(root, "discover-list", "star-" + name)
+        tryVerify(function() { return app(root).isFavorite(name) })
+        compare(fake.callsTo("PackagesService.ToggleFavorite")[0].args, [name])
+    }
+}
+}

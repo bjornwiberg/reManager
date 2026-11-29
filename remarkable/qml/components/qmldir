@@ -1,0 +1,14 @@
+singleton Theme 1.0 Theme.qml
+Button 1.0 Button.qml
+Icon 1.0 Icon.qml
+IconButton 1.0 IconButton.qml
+Segmented 1.0 Segmented.qml
+Tabs 1.0 Tabs.qml
+Chip 1.0 Chip.qml
+Pager 1.0 Pager.qml
+ChangesBar 1.0 ChangesBar.qml
+ModRow 1.0 ModRow.qml
+SearchField 1.0 SearchField.qml
+Dialog 1.0 Dialog.qml
+Label 1.0 Label.qml
+QrCode 1.0 QrCode.qml
