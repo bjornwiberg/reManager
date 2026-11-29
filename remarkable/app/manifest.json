@@ -1,0 +1,9 @@
+{
+    "id": "remanager",
+    "name": "reManager",
+    "entry": "/qml/Main.qml",
+    "loadsBackend": true,
+    "canHaveMultipleFrontends": false,
+    "supportsScaling": false,
+    "aspectRatio": "auto"
+}

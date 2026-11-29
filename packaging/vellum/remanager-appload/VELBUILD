@@ -1,0 +1,37 @@
+# reManager on the tablet, as an AppLoad app. For the Vellum repository (packages/remanager-appload/VELBUILD): fill in the maintainer,
+# point source at a published release of scripts/remarkable/package.sh's tarball, and run scripts/update-checksums.sh there.
+maintainer="[maintainer name] <[maintainer email]>"
+pkgname=remanager-appload
+pkgver=0.1.0
+pkgrel=0
+upstream_author="rmitchellscott"
+category="utilities"
+pkgdesc="Browse, install, remove and upgrade mods on the tablet itself"
+url="https://github.com/bjornwiberg/reManager"
+arch="aarch64"
+license="GPL-3.0"
+# AppLoad pulls in qt-resource-rebuilder and xovi, and carries the OS compatibility (remarkable-os) itself.
+depends="appload"
+readmeurl="https://raw.githubusercontent.com/bjornwiberg/reManager/port/appload/docs/port/INSTALL.md"
+donateurl="https://ko-fi.com/rmitchellscott"
+
+source="
+remanager-appload-$pkgver-aarch64.tar.gz::https://github.com/bjornwiberg/reManager/releases/download/appload-v$pkgver/remanager-appload-aarch64.tar.gz
+"
+
+package() {
+	mkdir -p "$pkgdir"/home/root/xovi/exthome/appload
+	cp -R "$srcdir"/remanager "$pkgdir"/home/root/xovi/exthome/appload/remanager
+	chmod 755 "$pkgdir"/home/root/xovi/exthome/appload/remanager/backend/entry
+}
+
+# The backend daemon is not stopped on upgrade or removal: reManager may be the one upgrading or removing itself, and stopping it would
+# lose the result. A daemon left running exits on its own after 15 minutes with no frontend.
+postdeinstall() {
+	if [ "$VELLUM_PURGE" = "1" ]; then
+		rm -f /home/root/.config/reManager/appload-last-operation.json /home/root/.config/reManager/appload-last-plan.json
+		rm -rf /home/root/xovi/exthome/appload/remanager
+	fi
+}
+
+sha512sums='SKIP'
