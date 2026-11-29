@@ -16,6 +16,10 @@ Item {
 
     readonly property string query: search.text
     readonly property var cats: Catalog.categories(app.packages)
+    // How many categories get a chip of their own; the rest are behind More, as in the mockups. Fewer on a narrow screen, so the chips
+    // keep to two lines and the list keeps its rows.
+    readonly property int chipCategories: width / Theme.u >= 680 ? 5 : 2
+    property bool moreOpen: false
 
     Column {
         id: top
@@ -63,13 +67,20 @@ Item {
                 Chip { objectName: "chip-all"; text: "All"; count: Catalog.listed(view.app.packages).length; chosen: view.mode === "all"; onClicked: view.mode = "all" }
                 Chip { objectName: "chip-starred"; text: "Starred"; count: view.app.favorites.length; chosen: view.mode === "starred"; onClicked: view.mode = "starred" }
                 Repeater {
-                    model: view.cats.slice(0, 5)
+                    model: view.moreOpen ? view.cats : view.cats.slice(0, view.chipCategories)
                     delegate: Chip {
                         objectName: "chip-" + modelData.slug
                         text: modelData.label; count: modelData.count
                         chosen: view.mode === "category" && view.category === modelData.slug
-                        onClicked: { view.mode = "category"; view.category = modelData.slug }
+                        onClicked: { view.mode = "category"; view.category = modelData.slug; view.moreOpen = false }
                     }
+                }
+                Chip {
+                    objectName: "chip-more"
+                    visible: view.cats.length > view.chipCategories
+                    text: view.moreOpen ? "Less" : "More"
+                    menu: !view.moreOpen
+                    onClicked: view.moreOpen = !view.moreOpen
                 }
             }
             Row {

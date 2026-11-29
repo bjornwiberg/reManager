@@ -8,7 +8,14 @@ Item {
     signal chooseTimezone()
     signal showCommands()
 
+    // Pages instead of scrolling: when everything does not fit (a narrow screen wraps more), the last section goes to a second page.
+    readonly property bool paged: main.implicitHeight + recovery.implicitHeight + Theme.px(20) > height
+    property int page: 0
+    onPagedChanged: if (!paged) page = 0
+
     Column {
+        id: main
+        visible: !view.paged || view.page === 0
         width: parent.width
         spacing: Theme.px(20)
 
@@ -85,18 +92,29 @@ Item {
                     onClicked: view.app.runOperation("Turning on automatic updates", "PackagesService.RunSystemTask", ["enable-updates", view.app.device]) }
             }
         }
+    }
 
-        // After an OS update xovi is off and this app with it; this is the way back, shown before it is needed (handover, M5b).
-        Column {
-            width: parent.width
-            spacing: Theme.px(8)
-            Label { text: "AFTER AN OS UPDATE"; size: 16; bold: true; font.letterSpacing: Theme.px(1.4) }
-            Label { text: "An OS update turns mods off, and reManager with them. To turn them back on, run this over SSH, or use Reenable in reManager on a computer or phone:"; size: 16; color: Theme.body; width: parent.width }
-            Rectangle {
-                width: parent.width; height: Theme.px(48); radius: Theme.px(8)
-                border.color: Theme.ink; border.width: Theme.px(1.5)
-                Text { objectName: "reenable-command"; anchors.centerIn: parent; text: "vellum reenable"; font.family: "monospace"; font.pixelSize: Theme.px(19); color: Theme.ink }
-            }
+    // After an OS update xovi is off and this app with it; this is the way back, shown before it is needed (handover, M5b).
+    Column {
+        id: recovery
+        visible: !view.paged || view.page === 1
+        y: view.paged ? 0 : main.implicitHeight + Theme.px(20)
+        width: parent.width
+        spacing: Theme.px(8)
+        Label { text: "AFTER AN OS UPDATE"; size: 16; bold: true; font.letterSpacing: Theme.px(1.4) }
+        Label { text: "An OS update turns mods off, and reManager with them. To turn them back on, run this over SSH, or use Reenable in reManager on a computer or phone:"; size: 16; color: Theme.body; width: parent.width }
+        Rectangle {
+            width: parent.width; height: Theme.px(48); radius: Theme.px(8)
+            border.color: Theme.ink; border.width: Theme.px(1.5)
+            Text { objectName: "reenable-command"; anchors.centerIn: parent; text: "vellum reenable"; font.family: "monospace"; font.pixelSize: Theme.px(19); color: Theme.ink }
         }
+    }
+    Pager {
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        visible: view.paged
+        page: view.page
+        pages: 2
+        onMoved: function(p) { view.page = p }
     }
 }

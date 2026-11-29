@@ -47,7 +47,7 @@ func buildPortPackage(t *testing.T) string {
 				return
 			}
 		}
-		matches, _ := filepath.Glob(filepath.Join(dir, "remanager-appload-*.apk"))
+		matches, _ := filepath.Glob(filepath.Join(dir, "remanager-appload-*-aarch64.apk"))
 		if len(matches) != 1 {
 			portPackage.err = fmt.Errorf("want one apk in %s, got %v", dir, matches)
 			return
@@ -76,6 +76,9 @@ func copyToTablet(t *testing.T, tablet *fakeTablet, src, name string) string {
 func sideload(t *testing.T, tablet *fakeTablet) {
 	t.Helper()
 	apk := copyToTablet(t, tablet, buildPortPackage(t), "remanager-appload.apk")
+	if os.Getenv("REMANAGER_DEBUG_SIDELOAD") != "" {
+		t.Logf("diagnostics:\n%s", tablet.run("cat /home/root/.vellum/state/osver; echo; /home/root/.vellum/bin/vellum list appload 2>&1 | tail -5; /home/root/.vellum/bin/vellum list -I 2>&1 | head; /home/root/.vellum/bin/vellum add --simulate appload 2>&1 | tail -8; /home/root/.vellum/bin/vellum add --allow-untrusted --simulate "+apk+" 2>&1 | tail -12"))
+	}
 	tablet.run("/home/root/.vellum/bin/vellum add --allow-untrusted " + apk)
 }
 

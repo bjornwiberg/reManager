@@ -3,7 +3,7 @@ import QtQuick
 
 // E-ink rules (docs/port, mockups): black on white, no shadows, gradients or animations, touch targets of at least 44 px at the mockups'
 // half scale (88 px on the tablet), color never carries meaning. Sizes are the mockups' (810 x 1080 for the Paper Pro); u scales them to
-// the window, set by main.qml from its width.
+// the window, set by Main.qml from its width, and never below 88 / touch so touch targets keep their size on narrower screens.
 QtObject {
     property real u: 2.0
 

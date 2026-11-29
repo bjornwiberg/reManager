@@ -8,7 +8,7 @@ upstream_author="rmitchellscott"
 category="utilities"
 pkgdesc="Browse, install, remove and upgrade mods on the tablet itself"
 url="https://github.com/bjornwiberg/reManager"
-arch="aarch64"
+arch="aarch64 armv7"
 license="GPL-3.0"
 # AppLoad pulls in qt-resource-rebuilder and xovi, and carries the OS compatibility (remarkable-os) itself.
 depends="appload"
@@ -17,7 +17,16 @@ donateurl="https://ko-fi.com/rmitchellscott"
 
 source="
 remanager-appload-$pkgver-aarch64.tar.gz::https://github.com/bjornwiberg/reManager/releases/download/appload-v$pkgver/remanager-appload-aarch64.tar.gz
+remanager-appload-$pkgver-armv7.tar.gz::https://github.com/bjornwiberg/reManager/releases/download/appload-v$pkgver/remanager-appload-armv7.tar.gz
 "
+
+# One tarball per architecture (scripts/remarkable/package.sh out arm64|arm): Paper Pro and Paper Pro Move are aarch64, rM1 and rM2 armv7.
+unpack() {
+	case "$CARCH" in
+	aarch64) tar -xzf "$srcdir"/remanager-appload-$pkgver-aarch64.tar.gz -C "$srcdir" ;;
+	armv7) tar -xzf "$srcdir"/remanager-appload-$pkgver-armv7.tar.gz -C "$srcdir" ;;
+	esac
+}
 
 package() {
 	mkdir -p "$pkgdir"/home/root/xovi/exthome/appload

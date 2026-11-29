@@ -51,7 +51,7 @@ QtObject {
     signal flash(string message)
 
     readonly property string deviceName: ({
-        "rm1": "reMarkable 1", "rm2": "reMarkable 2", "rmpp": "Paper Pro", "rmppm": "Paper Pro Move", "rmppure": "Paper Pure"
+        "rm1": "reMarkable 1", "rm2": "reMarkable 2", "rmpp": "Paper Pro", "rmppmove": "Paper Pro Move", "rmppure": "Paper Pure"
     })[device] || (deviceInfo.machine || "")
     readonly property string firmware: deviceInfo.firmware || ""
     readonly property var resolution: ({

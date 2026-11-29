@@ -21,6 +21,26 @@ Item {
             tryVerify(function() { return done }, 5000)
         }
 
+        // The Paper Pro Move: a narrower screen, the same sizes per touch target (Main.qml floors the scale).
+        function test_move() {
+            fake.install()
+            fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
+                "ConnectionService.GetCurrentConnection": { deviceType: "rmppmove", deviceId: "demo" },
+                "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true },
+                "PackagesService.SimulateInstall": { packages: ["bettertoc-collapse"], requested: ["bettertoc-collapse"] }
+            })
+            var root = createTemporaryObject(mainComponent, stage, { width: 954, height: 1696 })
+            fake.sayHello(0)
+            var app = findChild(root, "mods-view").app
+            tryVerify(function() { return app.packages.length > 0 }, 3000)
+            findChild(root, "mods-view").mode = "all"
+            app.toggleInstall("bettertoc-collapse")
+            wait(700)
+            shot(root, "move-1-all.png")
+            root.section = "system"
+            shot(root, "move-2-system.png")
+        }
+
         function test_screens() {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {

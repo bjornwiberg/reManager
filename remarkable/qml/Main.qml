@@ -19,7 +19,9 @@ Rectangle {
     property string overlay: ""          // "", changes, applying
     property string flashText: ""
 
-    Binding { target: Theme; property: "u"; value: root.width / 810 }
+    // Sizes scale with the screen's width from the mockups' 810, but never so far that a touch target falls under 88 px: on a narrower
+    // screen (Paper Pro Move) the layout gets a narrower width to fill instead, which it does, being built from anchors and flows.
+    Binding { target: Theme; property: "u"; value: Math.max(root.width / 810, 88 / Theme.touch) }
 
     // AppLoad calls this before it unloads the frontend. Stop the backend too, unless something runs: then it finishes on its own
     // ("Close, keep installing") and the result is shown next time (handover, M4).
