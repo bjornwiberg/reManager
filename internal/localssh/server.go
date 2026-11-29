@@ -399,9 +399,29 @@ func (sess *session) signal(name string) {
 
 // signalCommand signals the shell first, as sshd does, then the rest of its process group.
 // Signaling the group alone lets the shell lose the race: its child dies first, and the shell can reap it and carry on to the next command.
+// A child the shell is forking at that moment is not in the group yet and misses the signal (4 runs in 30 on Linux), so a signal that
+// ends processes goes to the group again a few times, until the group is gone.
 func signalCommand(pid int, sig syscall.Signal) {
 	syscall.Kill(pid, sig)
 	syscall.Kill(-pid, sig)
+	if !terminating[sig] {
+		return
+	}
+	go func() {
+		for _, wait := range resignalAfter {
+			time.Sleep(wait)
+			if syscall.Kill(-pid, 0) != nil {
+				return
+			}
+			syscall.Kill(-pid, sig)
+		}
+	}()
+}
+
+var resignalAfter = []time.Duration{50 * time.Millisecond, 200 * time.Millisecond, 750 * time.Millisecond}
+
+var terminating = map[syscall.Signal]bool{
+	syscall.SIGHUP: true, syscall.SIGINT: true, syscall.SIGQUIT: true, syscall.SIGTERM: true, syscall.SIGKILL: true,
 }
 
 // The signal names RFC 4254 section 6.10 defines.

@@ -3,7 +3,13 @@
 # /run/fake-systemd, except xochitl, which is a real process so that xovi's
 # scripts and reManager's /proc checks find it. Starting xochitl applies the
 # Environment lines of its drop-ins, which is how xovi injects itself.
+#
+# Like systemd, xochitl runs in a cgroup of its own, and stopping it kills
+# everything in that cgroup (KillMode=control-group): TERM, then KILL for
+# whatever is left. AppLoad's backends start as xochitl's children and so die
+# with it unless they leave the cgroup, which the on-device reManager does.
 state=/run/fake-systemd
+cgroup=/sys/fs/cgroup/xochitl.service
 mkdir -p "$state"
 printf '%s\tsystemctl %s\n' "$(date +%T)" "$*" >> /var/log/fake-systemd.log 2>/dev/null
 
@@ -19,7 +25,11 @@ start_xochitl() {
   done
   # A caller on a terminal hangs up as it exits, which would take xochitl with
   # it before setsid ran. Like systemd, the start returns once it is running.
-  nohup env "${vars[@]}" setsid /usr/bin/xochitl </dev/null >/dev/null 2>&1 &
+  if mkdir -p "$cgroup" 2>/dev/null && [ -w "$cgroup/cgroup.procs" ]; then
+    nohup env "${vars[@]}" setsid bash -c 'echo $$ > "$0/cgroup.procs"; exec /usr/bin/xochitl' "$cgroup" </dev/null >/dev/null 2>&1 &
+  else
+    nohup env "${vars[@]}" setsid /usr/bin/xochitl </dev/null >/dev/null 2>&1 &
+  fi
   for _ in $(seq 50); do pidof xochitl >/dev/null && break; sleep 0.1; done
 }
 
@@ -34,6 +44,13 @@ start() {
 stop() {
   if [ "$1" = xochitl ]; then
     pkill -x xochitl
+    # cgroupfs files report a size of 0, so test what they hold, not -s.
+    members=$(cat "$cgroup/cgroup.procs" 2>/dev/null)
+    if [ -n "$members" ]; then
+      kill -TERM $members 2>/dev/null
+      for _ in $(seq 50); do [ -n "$(cat "$cgroup/cgroup.procs")" ] || break; sleep 0.1; done
+      [ -n "$(cat "$cgroup/cgroup.procs")" ] && echo 1 > "$cgroup/cgroup.kill"
+    fi
     while pidof xochitl >/dev/null; do sleep 0.1; done
   else
     rm -f "$state/$1.active"
