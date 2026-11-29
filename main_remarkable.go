@@ -177,11 +177,11 @@ func runDaemon() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	lastPath := ""
+	stateDir := ""
 	if dir, err := storage.GetConfigDir(); err == nil {
-		lastPath = filepath.Join(dir, "appload-last-operation.json")
+		stateDir = dir
 	}
-	bridge := newAppLoadBridge(ctx, lastPath)
+	bridge := newAppLoadBridge(ctx, stateDir)
 	app := application.New(application.Options{Name: "reManager", Transport: bridge})
 	c := &core{wails: app}
 	s := newServices(c)

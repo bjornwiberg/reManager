@@ -493,3 +493,63 @@ func TestPortBackendStaysForARunningOperation(t *testing.T) {
 	})
 	waitUntil(t, 30*time.Second, "the daemon idling out after the install", func() bool { return daemonPID(tablet) == "" })
 }
+
+// A plan applied by the backend finishes with nobody watching: the session dies right after ApplyPlan, the install's hashtable prompts
+// get their default answers (build it, start with mods), and the next session finds the plan's result. Real Vellum and catalog.
+func TestPortBackendAppliesAPlanUnattended(t *testing.T) {
+	requireDocker(t)
+	tablet, app := vellumTablet(t)
+	mod := modsHashtableMod(t, app)
+
+	f := startBackendInXochitl(t, tablet)
+	f.send(-2, "1")
+	f.event(30*time.Second, portEventHello, nil)
+	f.event(time.Minute, "vellum:ready", nil)
+	var planID string
+	json.Unmarshal(f.call(10*time.Second, "Backend.ApplyPlan", map[string]any{
+		"device": paperPro, "remove": []string{}, "upgrade": []string{}, "install": []string{mod}, "installFirst": false,
+	}), &planID)
+	if planID == "" {
+		t.Fatal("ApplyPlan returned no plan id")
+	}
+	f.event(30*time.Second, "plan:phase", nil)
+	tablet.run("systemctl restart xochitl")
+
+	// Nobody opens the app while the plan runs: an attached frontend would be the one to answer its prompts.
+	waitUntil(t, 4*time.Minute, "the plan finishing with nobody watching", func() bool {
+		return strings.Contains(tablet.run("cat /run/remanager/backend.log"), "plan "+planID+" ")
+	})
+
+	f2 := startBackendInXochitl(t, tablet)
+	f2.send(-2, "1")
+	f2.event(30*time.Second, portEventHello, nil)
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("status: %s", f2.call(10*time.Second, "Backend.Status"))
+			t.Logf("daemon log:\n%s", tablet.run("tail -40 /run/remanager/backend.log"))
+		}
+	})
+	var last struct {
+		PlanID  string   `json:"planId"`
+		Outcome string   `json:"outcome"`
+		Error   string   `json:"error"`
+		Done    []string `json:"done"`
+	}
+	json.Unmarshal(f2.call(10*time.Second, "Backend.LastPlan"), &last)
+	if last.PlanID != planID {
+		t.Fatalf("LastPlan is %+v, want %s", last, planID)
+	}
+	if last.Outcome != "succeeded" || len(last.Done) != 1 || last.Done[0] != "install" {
+		t.Fatalf("plan %+v", last)
+	}
+	var op struct {
+		AutoAnswered *struct{ Title, Answer string } `json:"autoAnswered"`
+	}
+	json.Unmarshal(f2.call(10*time.Second, "Backend.LastOperation"), &op)
+	if op.AutoAnswered == nil || op.AutoAnswered.Title != "Hashtable rebuilt" || op.AutoAnswered.Answer != "start_with_mods" {
+		t.Errorf("the install's last prompt was not answered with Start with mods: %+v", op.AutoAnswered)
+	}
+	if installed := f2.call(30*time.Second, "PackagesService.GetInstalledPackagesWithVersions"); !strings.Contains(string(installed), `"`+mod+`"`) {
+		t.Errorf("%s not installed: %s", mod, installed)
+	}
+}

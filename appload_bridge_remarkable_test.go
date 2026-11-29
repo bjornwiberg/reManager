@@ -416,10 +416,27 @@ func attach(t *testing.T, b *appLoadBridge) (*appload.Conn, <-chan appload.Messa
 	t.Cleanup(func() { backendEnd.Close(); apploadEnd.Close() })
 	frontend := appload.NewConn(apploadEnd)
 	terminated := make(chan bool, 1)
+	b.mu.Lock()
+	before := len(b.conns)
+	b.mu.Unlock()
 	go func() {
 		term, _ := b.serve(appload.NewConn(backendEnd))
 		terminated <- term
 	}()
+	// Registered before returning, so what the test sends next reaches this connection.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		b.mu.Lock()
+		registered := len(b.conns) > before
+		b.mu.Unlock()
+		if registered {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the connection never registered")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	messages := make(chan appload.Message, 256)
 	go func() {
 		for {
@@ -523,13 +540,15 @@ func callBackend(t *testing.T, b *appLoadBridge, method string) json.RawMessage 
 // result in Backend.LastOperation once it ends, from memory and, after a backend restart, from disk.
 func TestOperationsAreTrackedAndTheLastOnePersists(t *testing.T) {
 	b, _ := newDemoBridge(t)
-	b.lastPath = filepath.Join(t.TempDir(), "last.json")
+	b.lastPath = filepath.Join(t.TempDir(), "appload-last-operation.json")
 
 	if got := callBackend(t, b, "Backend.LastOperation"); string(got) != "null" {
 		t.Fatalf("LastOperation before any = %s", got)
 	}
 	frontend, messages, _ := attach(t, b)
-	time.Sleep(50 * time.Millisecond)
+	// A frontend is attached, so the prompt below waits for it rather than getting the backend's default answer.
+	frontend.Write(appload.Message{Type: appload.TypeNewCoordinator, Contents: "1"})
+	waitFor(t, messages, "hello", isEvent(eventBackendHello, ""))
 
 	// Tracked from the call, before its events: a prompt keeps it running until it is answered.
 	b.trackStart(callRequest{Method: "PackagesService.InstallPackages", Args: []json.RawMessage{json.RawMessage(`"op-track"`), json.RawMessage(`["koreader"]`)}})
@@ -544,10 +563,10 @@ func TestOperationsAreTrackedAndTheLastOnePersists(t *testing.T) {
 	if op.ID != "op-track" || op.Method != "PackagesService.InstallPackages" || !strings.Contains(op.Output, "Installing koreader") || !strings.Contains(string(op.Prompt), "Build hashtable") {
 		t.Errorf("running operation %+v", op)
 	}
-	if status.Frontends != 0 {
-		t.Errorf("frontends %d before any coordinator", status.Frontends)
+	if status.Frontends != 1 {
+		t.Errorf("frontends %d, want 1", status.Frontends)
 	}
-	frontend.Write(appload.Message{Type: appload.TypeNewCoordinator, Contents: "1"})
+	frontend.Write(appload.Message{Type: appload.TypeNewCoordinator, Contents: "2"})
 	hello := waitFor(t, messages, "hello", isEvent(eventBackendHello, ""))
 	if !strings.Contains(hello.Contents, `"operations":1`) {
 		t.Errorf("hello %s does not tell the frontend an operation runs", hello.Contents)
@@ -566,7 +585,7 @@ func TestOperationsAreTrackedAndTheLastOnePersists(t *testing.T) {
 	}
 
 	// A new backend, as after the daemon itself restarted, reads it from disk.
-	reloaded := newAppLoadBridge(context.Background(), b.lastPath)
+	reloaded := newAppLoadBridge(context.Background(), filepath.Dir(b.lastPath))
 	var fromDisk trackedOperation
 	json.Unmarshal(callBackend(t, reloaded, "Backend.LastOperation"), &fromDisk)
 	if fromDisk.ID != "op-track" || !strings.Contains(string(fromDisk.Result), `"ok":true`) {

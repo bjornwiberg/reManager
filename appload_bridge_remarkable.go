@@ -65,6 +65,8 @@ type trackedOperation struct {
 	Prompt     json.RawMessage   `json:"prompt,omitempty"`
 	FinishedAt *time.Time        `json:"finishedAt,omitempty"`
 	Result     json.RawMessage   `json:"result,omitempty"`
+	// AutoAnswered is set when the backend answered a prompt because no frontend was attached.
+	AutoAnswered *autoAnswer `json:"autoAnswered,omitempty"`
 }
 
 // maxTrackedOutput keeps the tail of an operation's output; the full log is in reManager's command logs.
@@ -91,12 +93,17 @@ var backendMethods = []string{
 	"Backend.Status",
 	"Backend.LastOperation",
 	"Backend.ClearLastOperation",
+	"Backend.ApplyPlan",
+	"Backend.StopPlan",
+	"Backend.LastPlan",
+	"Backend.ClearLastPlan",
 }
 
 type backendStatus struct {
 	Version    string              `json:"version"`
 	Frontends  int                 `json:"frontends"`
 	Operations []*trackedOperation `json:"operations"`
+	Plan       *runningPlan        `json:"plan"`
 }
 
 // appLoadBridge connects frontends to the services: it is the Wails app's transport, so every emitted event becomes a message to every
@@ -105,9 +112,11 @@ type backendStatus struct {
 type appLoadBridge struct {
 	ctx      context.Context
 	bindings *application.Bindings
+	services *services
 	allowed  map[string]bool
 	// lastPath is where the last finished operation is kept; empty keeps it in memory only.
 	lastPath string
+	plans    *planRunner
 
 	mu         sync.Mutex
 	conns      map[*appload.Conn]int // frontends attached through each connection, from AppLoad's coordinator counts
@@ -119,21 +128,29 @@ type appLoadBridge struct {
 // bindingPrefix is the package part of the names Wails binds methods under: "main" in the binary, the import path in a test build.
 var bindingPrefix = reflect.TypeFor[PackagesService]().PkgPath() + "."
 
-func newAppLoadBridge(ctx context.Context, lastPath string) *appLoadBridge {
+// newAppLoadBridge keeps the last operation and plan as files in stateDir; an empty stateDir keeps them in memory only.
+func newAppLoadBridge(ctx context.Context, stateDir string) *appLoadBridge {
 	allowed := make(map[string]bool, len(appLoadMethods))
 	for _, name := range appLoadMethods {
 		allowed[name] = true
 	}
 	b := &appLoadBridge{
-		ctx: ctx, allowed: allowed, lastPath: lastPath,
+		ctx: ctx, allowed: allowed,
 		conns: map[*appload.Conn]int{}, running: map[string]*trackedOperation{}, lastActive: time.Now(),
 	}
+	planPath := ""
+	if stateDir != "" {
+		b.lastPath = filepath.Join(stateDir, "appload-last-operation.json")
+		planPath = filepath.Join(stateDir, "appload-last-plan.json")
+	}
+	b.plans = newPlanRunner(b, planPath)
 	b.loadLast()
 	return b
 }
 
 // bind registers the services' methods. It must run after application.New, which the bindings log through.
 func (b *appLoadBridge) bind(s *services) error {
+	b.services = s
 	b.bindings = application.NewBindings(nil, nil)
 	for _, service := range []application.Service{
 		application.NewService(s.packages),
@@ -208,6 +225,7 @@ func (b *appLoadBridge) serve(conn *appload.Conn) (terminated bool, err error) {
 		delete(b.conns, conn)
 		b.lastActive = time.Now()
 		b.mu.Unlock()
+		b.answerPendingPromptsIfAlone()
 	}()
 	var calls sync.WaitGroup
 	defer calls.Wait()
@@ -228,6 +246,8 @@ func (b *appLoadBridge) serve(conn *appload.Conn) (terminated bool, err error) {
 			b.mu.Unlock()
 			if msg.Type == appload.TypeNewCoordinator {
 				sendTo(conn, msgEvent, &application.CustomEvent{Name: eventBackendHello, Data: backendHello{Version: version, Frontends: frontends, Operations: operations}})
+			} else {
+				b.answerPendingPromptsIfAlone()
 			}
 		case msgCall:
 			var req callRequest
@@ -285,6 +305,28 @@ func (b *appLoadBridge) call(req callRequest) callResult {
 func (b *appLoadBridge) callBackend(req callRequest) callResult {
 	var result any
 	switch req.Method {
+	case "Backend.ApplyPlan":
+		var plan planRequest
+		if len(req.Args) != 1 || json.Unmarshal(req.Args[0], &plan) != nil {
+			return callResult{ID: req.ID, Error: &application.CallError{Message: "Backend.ApplyPlan expects one plan", Kind: application.TypeError}}
+		}
+		id, err := b.plans.start(plan)
+		if err != nil {
+			return callResult{ID: req.ID, Error: &application.CallError{Message: err.Error(), Kind: application.RuntimeError}}
+		}
+		result = id
+	case "Backend.StopPlan":
+		var id string
+		if len(req.Args) > 0 {
+			json.Unmarshal(req.Args[0], &id)
+		}
+		result = b.plans.stop(id)
+	case "Backend.LastPlan":
+		if last := b.plans.lastDone(); last != nil {
+			result = last
+		}
+	case "Backend.ClearLastPlan":
+		b.plans.clearLast()
 	case "Backend.Status":
 		result = b.status()
 	case "Backend.LastOperation":
@@ -315,20 +357,73 @@ func (b *appLoadBridge) status() backendStatus {
 		status.Operations = append(status.Operations, &copied)
 	}
 	slices.SortFunc(status.Operations, func(a, c *trackedOperation) int { return a.StartedAt.Compare(c.StartedAt) })
+	status.Plan = b.plans.status()
 	return status
+}
+
+// frontends is how many frontends are attached, across relays, from AppLoad's coordinator counts. Caller holds mu.
+func (b *appLoadBridge) frontendsLocked() int {
+	n := 0
+	for _, frontends := range b.conns {
+		n += frontends
+	}
+	return n
+}
+
+// answerPendingPromptsIfAlone answers every waiting prompt once no frontend is left to answer it.
+func (b *appLoadBridge) answerPendingPromptsIfAlone() {
+	b.mu.Lock()
+	var waiting []string
+	if b.frontendsLocked() == 0 {
+		for id, op := range b.running {
+			if op.Prompt != nil {
+				waiting = append(waiting, id)
+			}
+		}
+	}
+	b.mu.Unlock()
+	for _, id := range waiting {
+		b.autoAnswer(id)
+	}
+}
+
+func (b *appLoadBridge) autoAnswer(id string) {
+	b.mu.Lock()
+	op, ok := b.running[id]
+	if !ok || op.Prompt == nil || b.frontendsLocked() > 0 {
+		b.mu.Unlock()
+		return
+	}
+	title, answer := defaultAnswer(op.Prompt)
+	op.Prompt = nil
+	auto := &autoAnswer{ID: id, Title: title, Answer: answer}
+	op.AutoAnswered = auto
+	b.mu.Unlock()
+	log.Printf("no frontend attached: answered %q for operation %s with %q", title, id, answer)
+	if b.services != nil {
+		b.services.operations.RespondToOperation(id, answer)
+	}
+	b.broadcast(msgEvent, &application.CustomEvent{Name: eventAutoAnswered, Data: auto})
 }
 
 // idle reports whether no operation runs and no frontend has been attached for at least d.
 func (b *appLoadBridge) idleFor(d time.Duration) bool {
+	planRunning := b.plans.running()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return len(b.running) == 0 && len(b.conns) == 0 && time.Since(b.lastActive) >= d
+	return !planRunning && len(b.running) == 0 && len(b.conns) == 0 && time.Since(b.lastActive) >= d
 }
 
+// operationsRunning counts running operations, and a plan between its phases as one.
 func (b *appLoadBridge) operationsRunning() int {
+	planRunning := b.plans.running()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return len(b.running)
+	n := len(b.running)
+	if n == 0 && planRunning {
+		n = 1
+	}
+	return n
 }
 
 func opID(raw json.RawMessage) string {
@@ -390,6 +485,7 @@ func (b *appLoadBridge) observe(event *application.CustomEvent) {
 	}
 	b.lastActive = time.Now()
 	var finished *trackedOperation
+	prompted := false
 	switch event.Name {
 	case eventOperationOutput:
 		var out struct {
@@ -404,6 +500,7 @@ func (b *appLoadBridge) observe(event *application.CustomEvent) {
 		op.Progress = data
 	case eventOperationPrompt:
 		op.Prompt = data
+		prompted = b.frontendsLocked() == 0
 	case eventOperationDone:
 		now := time.Now()
 		op.FinishedAt, op.Result, op.Prompt = &now, data, nil
@@ -415,6 +512,11 @@ func (b *appLoadBridge) observe(event *application.CustomEvent) {
 	b.mu.Unlock()
 	if finished != nil {
 		b.saveLast(finished)
+		b.plans.operationDone(head.ID, finished.Result)
+	}
+	if prompted {
+		// After the event has gone out, so a frontend attaching meanwhile sees the prompt it was answered for.
+		go b.autoAnswer(head.ID)
 	}
 }
 
