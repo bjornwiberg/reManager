@@ -1,0 +1,72 @@
+# Flow: 03-mods
+# Recorded against scripts/fake-remarkable (Paper Pro, OS 3.27.3.2) by TestPortFlowMods.
+# Each step lists the service calls made, then every command the tablet received, in order.
+# The timestamp column of the fake tablet's log is dropped so re-recording gives a stable diff.
+
+## list and search
+# calls: PackagesService.RefreshMetadata, GetPackages, GetInstalledPackagesWithOsCheck, GetPackageCompatibilityStatus
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum info -q
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; grep '^RELEASE_VERSION=' /usr/share/remarkable/update.conf 2>/dev/null
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; cat /home/root/.vellum/state/osver 2>/dev/null
+internal-sftp
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum check-os '3.27.3.2'
+
+## details
+# calls: PackagesService.GetPackageForOS, GetPackageReleases, GetReadmeContent
+
+## favorites and follows
+# calls: PackagesService.ToggleFavorite, GetFavorites, ToggleFollow, GetFollows
+
+## simulate install
+# calls: PackagesService.GetInstallChoices, GetPackageConflicts, SimulateInstall
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum list -I
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; cat /home/root/.vellum/lib/apk/db/installed
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum add --simulate 'add-finished-button' 'jq'
+
+## install (with hashtable rebuild and xochitl start prompt)
+# calls: PackagesService.InstallPackages; OperationsService.RespondToOperation
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum add --simulate 'add-finished-button' 'jq'
+internal-sftp
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum add --simulate 'add-finished-button' 'jq'
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; echo remanager-pid:$$; /home/root/.vellum/bin/vellum add 'add-finished-button' 'jq'
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/xovi/rebuild_hashtable
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/start
+
+## simulate uninstall
+# calls: PackagesService.SimulateUninstall
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum del -s 'jq'
+
+## uninstall
+# calls: PackagesService.UninstallPackages
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum del -s 'jq'
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum list -I
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; echo remanager-pid:$$; /home/root/.vellum/bin/vellum del 'jq'
+
+## upgrade candidates
+# calls: PackagesService.GetUpgradeCandidates
+internal-sftp
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum upgrade --simulate --force-missing-repositories
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum list -I
+
+## upgrade one
+# calls: PackagesService.RunPackageUpgrade
+internal-sftp
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum upgrade --simulate --force-missing-repositories 'fbinfo'
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; echo remanager-pid:$$; /home/root/.vellum/bin/vellum upgrade -y 'fbinfo'
+
+## upgrade all
+# calls: PackagesService.RunUpgrade
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; grep '^RELEASE_VERSION=' /usr/share/remarkable/update.conf 2>/dev/null
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; cat /home/root/.vellum/state/osver 2>/dev/null
+internal-sftp
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum upgrade --simulate --force-missing-repositories
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum list -I
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; echo remanager-pid:$$; /home/root/.vellum/bin/vellum upgrade -y
+
+## maintenance commands
+# calls: PackagesService.GetAllMaintenanceCommands, GetSystemTasksInfo, RunMaintenanceCommand(xovi-extensions, start)
+internal-sftp
+PATH=/usr/local/sbin:/usr/sbin:/sbin:/usr/local/bin:/usr/bin:/bin:$PATH swupdate -g
+internal-sftp
+PATH=/usr/local/sbin:/usr/sbin:/sbin:/usr/local/bin:/usr/bin:/bin:$PATH swupdate -g
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/start

@@ -1,0 +1,72 @@
+# Flow: 01-connect-and-device
+# Recorded against scripts/fake-remarkable (Paper Pro, OS 3.26.0.68) by TestPortFlowConnectAndDevice.
+# Each step lists the service calls made, then every command the tablet received, in order.
+# The timestamp column of the fake tablet's log is dropped so re-recording gives a stable diff.
+
+## connect
+# calls: Connect (replaced by LocalExecutor on the tablet; kept to show the probes reManager runs at start)
+printf '%s' __REMANAGER_SHELL_OK__
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; for ev in /sys/class/input/event*; do
+	caps=$(cat "$ev/device/capabilities/key" 2>/dev/null)
+	[ -z "$caps" ] && continue
+	count=$(echo "$caps" | wc -w)
+	[ "$count" -lt 6 ] && continue
+	first=$(echo "$caps" | awk '{print $1}')
+	if [ $((0x$first & 0x800)) -ne 0 ]; then
+		echo "/dev/input/$(basename $ev)"
+		exit 0
+	fi
+done
+internal-sftp
+PATH=/usr/local/sbin:/usr/sbin:/sbin:/usr/local/bin:/usr/bin:/bin:$PATH uname -m
+cat /etc/machine-id
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; test -x /home/root/.vellum/bin/vellum && echo yes || echo no
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum info -q
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum reenable status
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; grep REMARKABLE_RELEASE_VERSION /usr/share/remarkable/update.conf
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; test -f /home/root/xovi/exthome/qt-resource-rebuilder/hashtab && echo yes || echo no
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; hexdump -v -e '1/1 "%02x"' -n 128 /home/root/xovi/exthome/qt-resource-rebuilder/hashtab
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; /home/root/.vellum/bin/vellum list -I
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl is-enabled update-engine.service
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl is-active update-engine.service
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; grep -m1 '^AutoUpdate=' /home/root/.config/remarkable/xochitl.conf
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl is-active xochitl; echo @@launcherctl@@; [ -x /home/root/.vellum/bin/launcherctl ] && /home/root/.vellum/bin/launcherctl active-launcher 2>/dev/null; echo @@launcherctl@@; [ -x /home/root/.vellum/bin/launcherctl ] && /home/root/.vellum/bin/launcherctl current-launcher 2>/dev/null
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; tr '\0' '\n' < /proc/$(pidof xochitl)/environ | grep -q LD_PRELOAD.*xovi
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; readlink /etc/localtime | sed 's|.*/zoneinfo/||'
+internal-sftp
+PATH=/usr/local/sbin:/usr/sbin:/sbin:/usr/local/bin:/usr/bin:/bin:$PATH swupdate -g
+internal-sftp
+PATH=/usr/local/sbin:/usr/sbin:/sbin:/usr/local/bin:/usr/bin:/bin:$PATH swupdate -g
+
+## device info
+# calls: DeviceService.GetDeviceInfo, GetDeviceArchitecture
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; test -x /home/root/.vellum/bin/vellum && echo yes || echo no
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; grep '^RELEASE_VERSION=' /usr/share/remarkable/update.conf 2>/dev/null
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; cat /home/root/.vellum/state/osver 2>/dev/null
+internal-sftp
+PATH=/usr/local/sbin:/usr/sbin:/sbin:/usr/local/bin:/usr/bin:/bin:$PATH swupdate -g
+
+## xochitl status
+# calls: DeviceService.GetXochitlStatus, GetXochitlStatusQuick
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl is-active xochitl; echo @@launcherctl@@; [ -x /home/root/.vellum/bin/launcherctl ] && /home/root/.vellum/bin/launcherctl active-launcher 2>/dev/null; echo @@launcherctl@@; [ -x /home/root/.vellum/bin/launcherctl ] && /home/root/.vellum/bin/launcherctl current-launcher 2>/dev/null
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; tr '\0' '\n' < /proc/$(pidof xochitl)/environ | grep -q LD_PRELOAD.*xovi
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl is-active xochitl
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; tr '\0' '\n' < /proc/$(pidof xochitl)/environ | grep -q LD_PRELOAD.*xovi
+
+## os update status
+# calls: DeviceService.GetUpdateServiceStatus
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl is-enabled update-engine.service
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl is-active update-engine.service
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; grep -m1 '^AutoUpdate=' /home/root/.config/remarkable/xochitl.conf
+
+## timezone status
+# calls: DeviceService.GetTimezoneStatus
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; readlink /etc/localtime | sed 's|.*/zoneinfo/||'
+
+## set timezone
+# calls: DeviceService.SetDeviceTimezone
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; echo "[DEBUG] Current root mount state:" && grep ' / ' /proc/mounts && echo "[DEBUG] Checking if root is rw..." && if grep -q ' / .*\brw\b' /proc/mounts; then echo "[DEBUG] Root is already rw"; else echo "[DEBUG] Remounting root as rw..." && mount -o remount,rw / && echo "[DEBUG] Root remounted as rw"; fi && sleep 1
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; echo "[DEBUG] Current /etc mount state:" && grep '/etc' /proc/mounts || echo "[DEBUG] No /etc in mounts" && echo "[DEBUG] Checking for overlay on /etc..." && if grep -q '^overlay.*/etc' /proc/mounts; then echo "[DEBUG] Overlay found, lazy unmounting..." && umount -l /etc && echo "[DEBUG] /etc overlay lazy unmounted"; else echo "[DEBUG] No overlay on /etc"; fi && sleep 1
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; systemctl restart systemd-timedated && timedatectl set-timezone 'Europe/Stockholm'
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; echo "[DEBUG] Checking if overlay restore needed..." && if grep -q '^overlay.*/etc' /proc/mounts; then echo "[DEBUG] Overlay already mounted"; elif [ -d /var/volatile/.etc-work ]; then echo "[DEBUG] Workdir exists, restoring overlay..." && rm -rf /var/volatile/.etc-work/* && mount -t overlay overlay -o rw,relatime,lowerdir=/etc,upperdir=/var/volatile/etc,workdir=/var/volatile/.etc-work /etc && echo "[DEBUG] Overlay restored"; else echo "[DEBUG] No workdir, skipping overlay restore"; fi
+export PATH=/home/root/.vellum/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH; echo "[DEBUG] Syncing and remounting root as ro..." && sync && mount -o remount,ro / && echo "[DEBUG] Root remounted as ro" && echo "[DEBUG] Final mount state:" && grep ' / ' /proc/mounts
