@@ -1,0 +1,2144 @@
+{
+ "recordedWith": "TestWriteQMLFixtures, demo mode (rmppure, OS 3.26.0.68)",
+ "responses": {
+  "ConfigService.GetSleepScreen": {
+   "error": {
+    "message": "This needs a real reMarkable, so it isn't available in demo mode.",
+    "cause": {},
+    "kind": "RuntimeError"
+   }
+  },
+  "ConfigService.IsSleepScreenSupported": false,
+  "ConnectionService.GetCurrentConnection": null,
+  "DeviceService.CheckHashtabVersion": {
+   "installed": true,
+   "hashtabVersion": "3.26.0.68",
+   "firmwareVersion": "3.26.0.68",
+   "needsRebuild": false
+  },
+  "DeviceService.GetDeviceArchitecture": "aarch64",
+  "DeviceService.GetDeviceInfo": {
+   "batteryLevel": "84",
+   "firmware": "3.26.0.68",
+   "free": "5.2G",
+   "machine": "Paper Pure",
+   "model": "reMarkable Paper Pure",
+   "serial": "RM-DEMO-0000",
+   "total": "8.0G"
+  },
+  "DeviceService.GetTimezoneStatus": {
+   "deviceTimezone": "",
+   "savedTimezone": "",
+   "needsUpdate": false
+  },
+  "DeviceService.GetUpdateServiceStatus": {
+   "enabled": false,
+   "running": false
+  },
+  "DeviceService.GetXochitlStatus": {
+   "running": true,
+   "xoviActive": true,
+   "activeLauncher": "",
+   "currentLauncher": ""
+  },
+  "OperationsService.PendingOperationPrompt": null,
+  "PackagesService.CatalogLoadFailed": false,
+  "PackagesService.GetAllMaintenanceCommands": {
+   "launcherctl": [
+    {
+     "id": "start-launcher",
+     "label": "Start",
+     "progressLabel": "Starting the launcher",
+     "description": "Start the current launcher",
+     "requiresTerminal": false,
+     "allowStop": false
+    },
+    {
+     "id": "restart-launcher",
+     "label": "Restart",
+     "progressLabel": "Restarting the launcher",
+     "description": "Restart the current launcher",
+     "requiresTerminal": false,
+     "allowStop": false
+    },
+    {
+     "id": "stop-launcher",
+     "label": "Stop",
+     "progressLabel": "Stopping the launcher",
+     "description": "Stop the current launcher",
+     "requiresTerminal": false,
+     "allowStop": false
+    },
+    {
+     "id": "choose-launcher",
+     "label": "Switch",
+     "description": "Pick which launcher starts on your reMarkable",
+     "requiresTerminal": false,
+     "allowStop": false,
+     "hook": "launcher_select"
+    },
+    {
+     "id": "launcher-status",
+     "label": "Status",
+     "progressLabel": "Checking the launcher",
+     "description": "Show the current launcher and its running apps",
+     "requiresTerminal": false,
+     "showOutput": true,
+     "allowStop": false
+    }
+   ],
+   "qt-resource-rebuilder": [
+    {
+     "id": "rebuild_hashtable",
+     "label": "Rebuild hashtable",
+     "description": "Rebuild the Qt resource hashtable (needed after OS updates)",
+     "requiresTerminal": false,
+     "allowStop": false,
+     "hook": "rebuild_hashtable_dialog"
+    }
+   ],
+   "xovi-extensions": [
+    {
+     "id": "start",
+     "label": "Start with mods",
+     "progressLabel": "Starting with mods",
+     "description": "Start or restart xovi",
+     "requiresTerminal": true,
+     "allowStop": false
+    },
+    {
+     "id": "stock",
+     "label": "Start without mods",
+     "progressLabel": "Starting without mods",
+     "description": "Restart the reMarkable UI without mods",
+     "requiresTerminal": true,
+     "allowStop": false
+    },
+    {
+     "id": "debug",
+     "label": "Debug",
+     "progressLabel": "Running xovi in debug mode",
+     "description": "Run xovi in debug mode for troubleshooting",
+     "requiresTerminal": true,
+     "showOutput": true,
+     "allowStop": true
+    }
+   ]
+  },
+  "PackagesService.GetFavorites": [],
+  "PackagesService.GetFollows": [],
+  "PackagesService.GetInstallChoices": [],
+  "PackagesService.GetInstalledPackagesWithOsCheck": {
+   "packages": null,
+   "osUpgraded": false,
+   "prevVersion": "",
+   "newVersion": ""
+  },
+  "PackagesService.GetInstalledPackagesWithVersions": {
+   "appload": "1.4.0",
+   "koreader": "2026.07.1",
+   "vellum-tools": "0.9.2",
+   "xovi": "0.2.4"
+  },
+  "PackagesService.GetPackageCompatibilityStatus": {
+   "installedPackages": null,
+   "compatiblePackages": null,
+   "incompatiblePackages": null,
+   "currentOsVersion": "",
+   "storedOsVersion": "",
+   "fetchFailed": true,
+   "statusMap": null
+  },
+  "PackagesService.GetPackageReleases": [
+   {
+    "version": "1.1.2-r1",
+    "released": "2026-11-17T22:59:34Z",
+    "osMin": "3.29",
+    "osMax": "3.30",
+    "osConstraints": [
+     {
+      "version": "3.29",
+      "operator": "\u003e="
+     },
+     {
+      "version": "3.30",
+      "operator": "\u003c"
+     }
+    ],
+    "depends": [
+     "qt-resource-rebuilder",
+     "bettertoc\u003e=1.4.0",
+     "bettertoc\u003c1.6.0"
+    ],
+    "arch": [
+     "aarch64",
+     "armv7"
+    ],
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/changelogs/bettertoc-collapse.md",
+    "compatible": true
+   },
+   {
+    "version": "1.1.1-r0",
+    "released": "2026-09-02T21:11:57Z",
+    "osMin": "3.28",
+    "osMax": "3.29",
+    "osConstraints": [
+     {
+      "version": "3.28",
+      "operator": "\u003e="
+     },
+     {
+      "version": "3.29",
+      "operator": "\u003c"
+     }
+    ],
+    "depends": [
+     "qt-resource-rebuilder",
+     "bettertoc\u003e=1.4.0",
+     "bettertoc\u003c1.6.0"
+    ],
+    "arch": [
+     "aarch64",
+     "armv7"
+    ],
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/changelogs/bettertoc-collapse.md",
+    "compatible": true
+   },
+   {
+    "version": "1.1.0-r0",
+    "released": "2026-07-06T19:04:08Z",
+    "osMin": "3.26",
+    "osMax": "3.28",
+    "osConstraints": [
+     {
+      "version": "3.26",
+      "operator": "\u003e="
+     },
+     {
+      "version": "3.28",
+      "operator": "\u003c"
+     }
+    ],
+    "depends": [
+     "qt-resource-rebuilder",
+     "bettertoc\u003e=1.4.0",
+     "bettertoc\u003c1.5.0"
+    ],
+    "arch": [
+     "aarch64",
+     "armv7"
+    ],
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/changelogs/bettertoc-collapse.md",
+    "compatible": true
+   },
+   {
+    "version": "1.0.0-r4",
+    "released": "2026-05-11T05:24:49Z",
+    "osMin": "3.26",
+    "osMax": "3.28",
+    "osConstraints": [
+     {
+      "version": "3.26",
+      "operator": "\u003e="
+     },
+     {
+      "version": "3.28",
+      "operator": "\u003c"
+     }
+    ],
+    "depends": [
+     "qt-resource-rebuilder",
+     "bettertoc\u003e=1.4.0",
+     "bettertoc\u003c1.5.0"
+    ],
+    "arch": [
+     "aarch64",
+     "armv7"
+    ],
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/changelogs/bettertoc-collapse.md",
+    "compatible": true
+   }
+  ],
+  "PackagesService.GetPackages": [
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/changelogs/bettertoc-collapse.md",
+    "compatible": true,
+    "conflicts": [
+     "rmhacks"
+    ],
+    "depends": [
+     "qt-resource-rebuilder",
+     "bettertoc\u003e=1.4.0",
+     "bettertoc\u003c1.5.0"
+    ],
+    "description": "Adds chevrons to collapse / expand ToC entries based on indent.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://buymeacoffee.com/rmitchellscott",
+    "downloads30d": 499,
+    "downloadsAll": 2934,
+    "firstReleased": "2026-05-01T16:14:16Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-3.0-only",
+    "name": "bettertoc-collapse",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.26"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.28"
+     }
+    ],
+    "osMax": "3.28",
+    "osMin": "3.26",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/README.md#bettertoccollapse",
+    "released": "2026-07-06T19:04:08Z",
+    "status": "maintained",
+    "upstreamAuthor": "rmitchellscott",
+    "url": "https://github.com/rmitchellscott/xovi-qmd-extensions",
+    "version": "1.1.0-r0"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/changelogs/stylus-button-eraser.md",
+    "compatible": true,
+    "conflicts": [
+     "shortcuts-to-choose-eraser"
+    ],
+    "depends": [
+     "qt-resource-rebuilder",
+     "rm-stylus\u003e=0.3.0"
+    ],
+    "description": "Erases when stylus side button is held.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://buymeacoffee.com/rmitchellscott",
+    "downloads30d": 103,
+    "downloadsAll": 491,
+    "firstReleased": "2026-02-22T22:17:31Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-3.0-only",
+    "name": "stylus-button-eraser",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.25"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.25",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/README.md#stylusbuttoneraser",
+    "released": "2026-11-17T23:00:09Z",
+    "status": "maintained",
+    "upstreamAuthor": "rmitchellscott",
+    "url": "https://github.com/rmitchellscott/xovi-qmd-extensions",
+    "version": "2.0.0-r9"
+   },
+   {
+    "categories": [
+     "utilities"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": null,
+    "description": "Display reMarkable document hierarchy in tree format",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://buymeacoffee.com/rmitchellscott",
+    "downloads30d": 170,
+    "downloadsAll": 1018,
+    "firstReleased": "2026-01-06T19:39:37Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "MIT",
+    "name": "rmtree",
+    "osConstraints": null,
+    "osMax": null,
+    "osMin": null,
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/rmitchellscott/rmtree/v1.0.1/README.md",
+    "released": "2026-11-17T23:00:06Z",
+    "status": "maintained",
+    "upstreamAuthor": "rmitchellscott",
+    "url": "https://github.com/rmitchellscott/rmtree",
+    "version": "1.0.1-r4"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder",
+     "gestures-fouzr-base"
+    ],
+    "description": "Function to add eraser swapping. Not standalone",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://ko-fi.com/fouzr",
+    "downloads30d": 50,
+    "downloadsAll": 58,
+    "firstReleased": "2026-10-28T16:04:13Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "GPL-3.0",
+    "name": "gestures-fouzr-eraser-base",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.29"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.29",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/FouzR/xovi-extensions/5951652cf51f40a6ad872e3a7bc228cbafe86f39/README.md",
+    "released": "2026-11-21T17:12:50Z",
+    "status": "maintained",
+    "upstreamAuthor": "FouzR",
+    "url": "https://github.com/FouzR/xovi-extensions",
+    "version": "1.1.0-r1"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Hides the show toolbar button.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 102,
+    "downloadsAll": 744,
+    "firstReleased": "2026-01-12T21:36:41Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-2.0",
+    "name": "hide-show-toolbar",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.26"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.26",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/ingatellent/xovi-qmd-extensions/17720f5bc49d6b6ddab1897c5672913981fb5fd4/README.md",
+    "released": "2026-11-17T22:59:49Z",
+    "status": "maintained",
+    "upstreamAuthor": "ingatellent",
+    "url": "https://github.com/ingatellent/xovi-qmd-extensions",
+    "version": "1.0.6-r5"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder",
+     "gestures-fouzr-base"
+    ],
+    "description": "Adds a diagonal-up gesture on the left/right edge to switch between selection and pen",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://ko-fi.com/fouzr",
+    "downloads30d": 26,
+    "downloadsAll": 27,
+    "firstReleased": "2026-10-28T16:04:12Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "GPL-3.0",
+    "name": "gestures-diagonal-selection",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.29"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.29",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/FouzR/xovi-extensions/5951652cf51f40a6ad872e3a7bc228cbafe86f39/README.md",
+    "released": "2026-11-21T17:12:49Z",
+    "status": "maintained",
+    "upstreamAuthor": "FouzR",
+    "url": "https://github.com/FouzR/xovi-extensions",
+    "version": "1.1.0-r1"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Adds a new menu to the document drawer that shows only tagged files, sorted by last modified.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://ko-fi.com/fouzr",
+    "downloads30d": 0,
+    "downloadsAll": 11,
+    "firstReleased": "2026-01-09T04:09:45Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "MIT",
+    "name": "recents-tagged",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.22"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.23"
+     }
+    ],
+    "osMax": "3.23",
+    "osMin": "3.22",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/FouzR/xovi-extensions/af84fe8f21038c45738a3e321cd9a1e594c985f0/README.md",
+    "released": "2026-11-17T23:00:04Z",
+    "status": "unmaintained",
+    "upstreamAuthor": "FouzR",
+    "url": "https://github.com/FouzR/xovi-extensions",
+    "version": "1.0.2-r3"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [
+     "gestik",
+     "gestures-fouzr"
+    ],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Multi-gesture support for toolbar, navigation, and view controls.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 0,
+    "downloadsAll": 23,
+    "firstReleased": "2026-01-12T21:36:44Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "GPL-2.0",
+    "name": "gestures-ingatellent",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.23"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.24"
+     }
+    ],
+    "osMax": "3.24",
+    "osMin": "3.23",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/ingatellent/xovi-qmd-extensions/82f0526a81a46751dd4c16d7c27f754a6afa23ec/README.md",
+    "released": "2026-11-17T22:59:47Z",
+    "status": "maintained",
+    "upstreamAuthor": "ingatellent",
+    "url": "https://github.com/ingatellent/xovi-qmd-extensions",
+    "version": "1.0.3-r2"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/changelogs/disable-selection-autoscroll.md",
+    "compatible": true,
+    "conflicts": [
+     "disable-infinite-scroll"
+    ],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Disables the auto scrolling when moving a selection added in 3.24.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://buymeacoffee.com/rmitchellscott",
+    "downloads30d": 30,
+    "downloadsAll": 272,
+    "firstReleased": "2026-01-14T19:57:21Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-3.0-only",
+    "name": "disable-selection-autoscroll",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.24"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.29"
+     }
+    ],
+    "osMax": "3.29",
+    "osMin": "3.24",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/README.md#disableselectionautoscroll",
+    "released": "2026-10-09T18:41:43Z",
+    "status": "maintained",
+    "upstreamAuthor": "rmitchellscott",
+    "url": "https://github.com/rmitchellscott/xovi-qmd-extensions",
+    "version": "1.0.0-r7"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/changelogs/quicksettings-screenshot.md",
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder",
+     "rm-shot\u003e=1.1",
+     "rm-shot\u003c1.3",
+     "xovi-message-broker\u003e=18",
+     "xovi-message-broker\u003c20"
+    ],
+    "description": "Adds a screenshot button to the quick settings menu.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://buymeacoffee.com/rmitchellscott",
+    "downloads30d": 383,
+    "downloadsAll": 2105,
+    "firstReleased": "2026-01-09T05:33:39Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-3.0-only",
+    "name": "quicksettings-screenshot",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.25"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.25",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/README.md#quicksettingsscreenshot",
+    "released": "2026-11-17T23:00:02Z",
+    "status": "maintained",
+    "upstreamAuthor": "rmitchellscott",
+    "url": "https://github.com/rmitchellscott/xovi-qmd-extensions",
+    "version": "2.0.0-r9"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [
+     "gestik"
+    ],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Swipe down with three fingers to reset pan and zoom to 100%.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 221,
+    "downloadsAll": 1117,
+    "firstReleased": "2026-02-23T13:55:23Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-2.0",
+    "name": "three-finger-swipe-to-reset-view",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.26"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.26",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/ingatellent/xovi-qmd-extensions/17720f5bc49d6b6ddab1897c5672913981fb5fd4/README.md",
+    "released": "2026-11-17T23:00:10Z",
+    "status": "maintained",
+    "upstreamAuthor": "ingatellent",
+    "url": "https://github.com/ingatellent/xovi-qmd-extensions",
+    "version": "1.0.1-r5"
+   },
+   {
+    "categories": [
+     "utilities"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": null,
+    "description": "TUN module for rMP[Pro, Move, Pure], compiled from kernel code released by rM using rM's SDKs",
+    "devices": [
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 49,
+    "downloadsAll": 342,
+    "firstReleased": "2026-07-07T19:50:29Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "GPL-2.0-or-later",
+    "name": "tun",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.29"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.29",
+    "provides": [],
+    "readmeUrl": null,
+    "released": "2026-11-26T20:08:21Z",
+    "status": "maintained",
+    "upstreamAuthor": "reMarkable",
+    "url": "https://github.com/reMarkable/linux-imx-rm",
+    "version": "1.0.4-r1"
+   },
+   {
+    "categories": [
+     "framework"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [
+     "xovi-extensions\u003c18.0.0"
+    ],
+    "depends": null,
+    "description": "Core xovi framework for reMarkable tablets",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://ko-fi.com/asivery",
+    "downloads30d": 2311,
+    "downloadsAll": 14632,
+    "firstReleased": "2026-01-14T14:46:17Z",
+    "hidden": false,
+    "isFramework": true,
+    "license": "GPL-3.0",
+    "name": "xovi",
+    "osConstraints": null,
+    "osMax": null,
+    "osMin": null,
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/asivery/xovi/v0.3.3/README.MD",
+    "released": "2026-11-17T23:00:16Z",
+    "status": "maintained",
+    "upstreamAuthor": "asivery",
+    "url": "https://github.com/asivery/xovi",
+    "version": "0.3.3-r3"
+   },
+   {
+    "categories": [
+     "utilities"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": null,
+    "description": "URL retrival utility and library",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 374,
+    "downloadsAll": 2380,
+    "firstReleased": "2026-01-27T22:19:48Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "curl",
+    "name": "curl",
+    "osConstraints": null,
+    "osMax": null,
+    "osMin": null,
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/curl/curl/curl-8_11_0/README.md",
+    "released": "2026-11-17T22:59:36Z",
+    "status": "maintained",
+    "upstreamAuthor": "curl",
+    "url": "https://curl.se/",
+    "version": "8.11.0-r4"
+   },
+   {
+    "categories": [
+     "fixes",
+     "ui"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/changelogs/fix-battery-indicator.md",
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Fixes battery icon not updating after charging while device is asleep",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://buymeacoffee.com/rmitchellscott",
+    "downloads30d": 438,
+    "downloadsAll": 1979,
+    "firstReleased": "2026-01-14T19:57:51Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "MIT",
+    "name": "fix-battery-indicator",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.24"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.27"
+     }
+    ],
+    "osMax": "3.27",
+    "osMin": "3.24",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/34d505c412a28ae60eb031de5f6bd83e2e3ead2b/README.md#fixbatteryindicator",
+    "released": "2026-03-20T02:32:28Z",
+    "status": "maintained",
+    "upstreamAuthor": "rmitchellscott",
+    "url": "https://github.com/rmitchellscott/xovi-qmd-extensions",
+    "version": "1.0.0-r2"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Back \u0026 Forward navigation through your visited-page history",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://buymeacoffee.com/afaraci",
+    "downloads30d": 79,
+    "downloadsAll": 731,
+    "firstReleased": "2026-06-25T14:11:59Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "GPL-3.0-only",
+    "name": "nav-history",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.28"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.29"
+     }
+    ],
+    "osMax": "3.29",
+    "osMin": "3.28",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/alefaraci/xovi-qmd-extensions/3bae56d51fd4f14b4bde87f2cfbc292af25ae9f6/README.md#navhistory",
+    "released": "2026-11-17T22:59:55Z",
+    "status": "maintained",
+    "upstreamAuthor": "alefaraci",
+    "url": "https://github.com/alefaraci/xovi-qmd-extensions",
+    "version": "1.2.0-r1"
+   },
+   {
+    "categories": [
+     "fixes"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": null,
+    "description": "Make the rm-sync service run standalone",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 36,
+    "downloadsAll": 36,
+    "firstReleased": "2026-11-11T17:17:01Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "MIT",
+    "name": "standalone-rm-sync",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.28"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.29"
+     }
+    ],
+    "osMax": "3.29",
+    "osMin": "3.28",
+    "provides": [],
+    "readmeUrl": null,
+    "released": "2026-11-17T23:00:08Z",
+    "status": "maintained",
+    "upstreamAuthor": "vellum-dev",
+    "url": "https://vellum.delivery/",
+    "version": "0.1-r1"
+   },
+   {
+    "categories": [
+     "fixes",
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [
+     "disable-infinite-scroll",
+     "prevent-notebook-zoomout"
+    ],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Makes Custom Fit zoom consistent across devices and orientations, ensuring the same document area is shown everywhere.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 87,
+    "downloadsAll": 729,
+    "firstReleased": "2026-01-19T15:15:13Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-2.0",
+    "name": "fix-custom-fit",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.26"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.29"
+     }
+    ],
+    "osMax": "3.29",
+    "osMin": "3.26",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/ingatellent/xovi-qmd-extensions/17720f5bc49d6b6ddab1897c5672913981fb5fd4/README.md",
+    "released": "2026-09-03T20:47:02Z",
+    "status": "maintained",
+    "upstreamAuthor": "ingatellent",
+    "url": "https://github.com/ingatellent/xovi-qmd-extensions",
+    "version": "1.0.1-r3"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Increases scroll distance when scrolling down a page.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 70,
+    "downloadsAll": 495,
+    "firstReleased": "2026-01-14T19:58:03Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-2.0",
+    "name": "change-vertical-jump",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.26"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.26",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/ingatellent/xovi-qmd-extensions/17720f5bc49d6b6ddab1897c5672913981fb5fd4/README.md",
+    "released": "2026-11-17T22:59:35Z",
+    "status": "maintained",
+    "upstreamAuthor": "ingatellent",
+    "url": "https://github.com/ingatellent/xovi-qmd-extensions",
+    "version": "1.0.1-r5"
+   },
+   {
+    "categories": [
+     "apps"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "appload"
+    ],
+    "description": "Gemini protocol browser for reMarkable tablets",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 121,
+    "downloadsAll": 272,
+    "firstReleased": "2026-09-09T01:34:30Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "MIT",
+    "name": "irilon",
+    "osConstraints": null,
+    "osMax": null,
+    "osMin": null,
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/fairlygood/rm-irilon-browser/v1.0.1/README.md",
+    "released": "2026-11-17T22:59:50Z",
+    "status": "maintained",
+    "upstreamAuthor": "fairlygood",
+    "url": "https://github.com/fairlygood/rm-irilon-browser",
+    "version": "1.0.1-r1"
+   },
+   {
+    "categories": [
+     "apps"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "launcher"
+    ],
+    "description": "An ebook reader application supporting PDF, DjVu, EPUB, FB2 and many more formats.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 1678,
+    "downloadsAll": 11234,
+    "firstReleased": "2026-01-27T18:17:32Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "AGPL-3.0",
+    "name": "koreader",
+    "osConstraints": null,
+    "osMax": null,
+    "osMin": null,
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/koreader/koreader/v2026.07.1/README.md",
+    "released": "2026-11-17T22:59:51Z",
+    "status": "maintained",
+    "upstreamAuthor": "koreader",
+    "url": "https://github.com/koreader/koreader",
+    "version": "2026.07.1-r2"
+   },
+   {
+    "categories": [
+     "apps"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "launcher"
+    ],
+    "description": "Lightweight web browser",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 623,
+    "downloadsAll": 2189,
+    "firstReleased": "2026-06-27T22:51:06Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-2.0-only",
+    "name": "netsurf",
+    "osConstraints": null,
+    "osMax": null,
+    "osMin": null,
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/MaicroNotHard/netsurf-reMarkable/125e7e10d044e6eef1fa391a979067fb1c18cb3c/README.md",
+    "released": "2026-11-17T22:59:56Z",
+    "status": "maintained",
+    "upstreamAuthor": "MaicroNotHard",
+    "url": "https://github.com/MaicroNotHard/netsurf-reMarkable",
+    "version": "0.5.0-r3"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Adds a cloud button in Quick Settings that forces a library sync when tapped.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 0,
+    "downloadsAll": 7,
+    "firstReleased": "2026-04-02T17:44:57Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "MIT",
+    "name": "force-sync",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.23"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.24"
+     }
+    ],
+    "osMax": "3.24",
+    "osMin": "3.23",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/NohamR/xovi-qmd-extensions/17898d11afc96767842507cc2a9606a974ae5ec5/README.md",
+    "released": "2026-11-17T22:59:43Z",
+    "status": "unmaintained",
+    "upstreamAuthor": "NohamR",
+    "url": "https://github.com/NohamR/xovi-qmd-extensions",
+    "version": "1.0.0-r3"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/d1689b48dd0eea49dc25f0cbd763733ef924ee2d/changelogs/tags-button-to-menu.md",
+    "compatible": false,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Moves the Tags button from the document toolbar into the more menu",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://buymeacoffee.com/rmitchellscott",
+    "downloads30d": 116,
+    "downloadsAll": 194,
+    "firstReleased": "2026-09-21T22:09:30Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "GPL-3.0-only",
+    "name": "tags-button-to-menu",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.28"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.28",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/d1689b48dd0eea49dc25f0cbd763733ef924ee2d/README.md#tags-button-to-menu",
+    "released": "2026-11-17T23:00:09Z",
+    "status": "maintained",
+    "upstreamAuthor": "rmitchellscott",
+    "url": "https://github.com/rmitchellscott/xovi-qmd-extensions",
+    "version": "1.0.0-r2"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Replaces the More menu in the document dock with dedicated notebook, folder, and quick sheet buttons.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 14,
+    "downloadsAll": 210,
+    "firstReleased": "2026-04-02T17:45:00Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "MIT",
+    "name": "uncompress-dock",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.27"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.28"
+     }
+    ],
+    "osMax": "3.28",
+    "osMin": "3.27",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/NohamR/xovi-qmd-extensions/86e43a4d8d26c49abcc81f149245ff1f52961124/README.md",
+    "released": "2026-11-17T23:00:13Z",
+    "status": "maintained",
+    "upstreamAuthor": "NohamR",
+    "url": "https://github.com/NohamR/xovi-qmd-extensions",
+    "version": "1.1.0-r1"
+   },
+   {
+    "categories": [
+     "framework"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "xovi-extensions"
+    ],
+    "description": "Injects a QT module to execute shell commands from QML",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://ko-fi.com/asivery",
+    "downloads30d": 1185,
+    "downloadsAll": 6111,
+    "firstReleased": "2026-01-10T17:52:54Z",
+    "hidden": false,
+    "isFramework": true,
+    "license": "GPL-3.0",
+    "name": "qt-command-executor",
+    "osConstraints": null,
+    "osMax": null,
+    "osMin": null,
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/asivery/rm-xovi-extensions/v19-23052026/README.MD",
+    "released": "2026-11-17T23:00:01Z",
+    "status": "maintained",
+    "upstreamAuthor": "asivery",
+    "url": "https://github.com/asivery/rm-xovi-extensions",
+    "version": "19.0.1-r1"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Base package for gestures. Does not contain any gestures",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://ko-fi.com/fouzr",
+    "downloads30d": 157,
+    "downloadsAll": 172,
+    "firstReleased": "2026-10-28T16:04:13Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "GPL-3.0",
+    "name": "gestures-fouzr-base",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.29"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.29",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/FouzR/xovi-extensions/5951652cf51f40a6ad872e3a7bc228cbafe86f39/README.md",
+    "released": "2026-11-21T17:12:50Z",
+    "status": "maintained",
+    "upstreamAuthor": "FouzR",
+    "url": "https://github.com/FouzR/xovi-extensions",
+    "version": "1.1.0-r1"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder",
+     "gestures-fouzr-base"
+    ],
+    "description": "Adds a 2 finger swipe from the right-half of the bottom edge to switch between Selection and Pen",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://ko-fi.com/fouzr",
+    "downloads30d": 46,
+    "downloadsAll": 48,
+    "firstReleased": "2026-10-28T16:04:12Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "GPL-3.0",
+    "name": "gestures-2-finger-edge-selection",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.29"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.29",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/FouzR/xovi-extensions/5951652cf51f40a6ad872e3a7bc228cbafe86f39/README.md",
+    "released": "2026-11-21T17:12:48Z",
+    "status": "maintained",
+    "upstreamAuthor": "FouzR",
+    "url": "https://github.com/FouzR/xovi-extensions",
+    "version": "1.1.0-r1"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/ba86ebd3878e8a98166c6952f5481a431afaca22/changelogs/disable-infinite-scroll.md",
+    "compatible": true,
+    "conflicts": [
+     "disable-selection-autoscroll",
+     "fix-custom-fit",
+     "prevent-notebook-zoomout"
+    ],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Disables infinite scroll by limiting zooming and scrolling to page boundaries.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://buymeacoffee.com/rmitchellscott",
+    "downloads30d": 184,
+    "downloadsAll": 1187,
+    "firstReleased": "2026-04-09T12:54:33Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-3.0-only",
+    "name": "disable-infinite-scroll",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.25"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.28"
+     }
+    ],
+    "osMax": "3.28",
+    "osMin": "3.25",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/ba86ebd3878e8a98166c6952f5481a431afaca22/README.md#disableinfinitescroll",
+    "released": "2026-06-16T14:20:32Z",
+    "status": "maintained",
+    "upstreamAuthor": "rmitchellscott",
+    "url": "https://github.com/rmitchellscott/xovi-qmd-extensions",
+    "version": "1.1.0-r6"
+   },
+   {
+    "categories": [
+     "framework"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "xovi-extensions"
+    ],
+    "description": "IPC messaging between xovi extensions",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://ko-fi.com/asivery",
+    "downloads30d": 1173,
+    "downloadsAll": 6221,
+    "firstReleased": "2026-01-10T17:52:54Z",
+    "hidden": false,
+    "isFramework": true,
+    "license": "GPL-3.0",
+    "name": "xovi-message-broker",
+    "osConstraints": null,
+    "osMax": null,
+    "osMin": null,
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/asivery/rm-xovi-extensions/v19-23052026/README.MD",
+    "released": "2026-11-17T23:00:17Z",
+    "status": "maintained",
+    "upstreamAuthor": "asivery",
+    "url": "https://github.com/asivery/rm-xovi-extensions",
+    "version": "19.0.1-r1"
+   },
+   {
+    "categories": [
+     "apps"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "appload\u003e=0.5.1"
+    ],
+    "description": "A lightweight Markdown editor for the reMarkable tablet, to be used via AppLoad",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 251,
+    "downloadsAll": 987,
+    "firstReleased": "2026-07-23T06:39:33Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "MIT",
+    "name": "remarkdown",
+    "osConstraints": null,
+    "osMax": null,
+    "osMin": null,
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/esclee/reMarkdown/v0.3.0/README.md",
+    "released": "2026-11-17T23:00:04Z",
+    "status": "maintained",
+    "upstreamAuthor": "esclee",
+    "url": "https://github.com/esclee/reMarkdown",
+    "version": "0.3.0-r2"
+   },
+   {
+    "categories": [
+     "apps"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "appload"
+    ],
+    "description": "TRMNL dashboard client for AppLoad: renders your TRMNL playlist on the tablet",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 18,
+    "downloadsAll": 100,
+    "firstReleased": "2026-08-12T20:20:27Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "MIT",
+    "name": "trmnl-remarkable",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.26"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.28"
+     }
+    ],
+    "osMax": "3.28",
+    "osMin": "3.26",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/usetrmnl/trmnl-remarkable/v2.4.0/README.md",
+    "released": "2026-11-17T23:00:13Z",
+    "status": "maintained",
+    "upstreamAuthor": "usetrmnl",
+    "url": "https://github.com/usetrmnl/trmnl-remarkable",
+    "version": "2.4.0-r1"
+   },
+   {
+    "categories": [
+     "fixes"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder",
+     "appload"
+    ],
+    "description": "Fixes rotation issues with the appload app.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 38,
+    "downloadsAll": 564,
+    "firstReleased": "2026-02-23T13:55:35Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "GPL-2.0",
+    "name": "fix-appload-rotation",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.28"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.29"
+     }
+    ],
+    "osMax": "3.29",
+    "osMin": "3.28",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/ingatellent/xovi-qmd-extensions/071e6c6873f064f560ff1a364381c7c6deb173d8/README.md",
+    "released": "2026-11-17T22:59:41Z",
+    "status": "maintained",
+    "upstreamAuthor": "ingatellent",
+    "url": "https://github.com/ingatellent/xovi-qmd-extensions",
+    "version": "1.0.2-r1"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-bettertoc/3bd09578a63b0efa58777301bc84db74c3cc8dfa/CHANGELOG.md",
+    "compatible": true,
+    "conflicts": [
+     "rmhacks"
+    ],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Adds the ability to add, delete, and edit Table of Contents entries in notebooks, PDFs, and EPUBs.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://buymeacoffee.com/rmitchellscott",
+    "downloads30d": 1102,
+    "downloadsAll": 5867,
+    "firstReleased": "2026-01-09T04:57:55Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-3.0-only",
+    "name": "bettertoc",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.26"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.27"
+     }
+    ],
+    "osMax": "3.27",
+    "osMin": "3.26",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-bettertoc/v1.5.3/README.md",
+    "released": "2026-04-21T02:43:00Z",
+    "status": "maintained",
+    "upstreamAuthor": "rmitchellscott",
+    "url": "https://github.com/rmitchellscott/xovi-qmd-extensions",
+    "version": "1.4.0-r0"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Adds a live clock to the library sidebar; tap the entry to toggle seconds display.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 33,
+    "downloadsAll": 546,
+    "firstReleased": "2026-04-02T17:44:59Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "MIT",
+    "name": "sidebar-clock",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.27"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.28"
+     }
+    ],
+    "osMax": "3.28",
+    "osMin": "3.27",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/NohamR/xovi-qmd-extensions/28fe82a3bca3f13b3834d73755f85b12448190ea/README.md",
+    "released": "2026-11-17T23:00:08Z",
+    "status": "maintained",
+    "upstreamAuthor": "NohamR",
+    "url": "https://github.com/NohamR/xovi-qmd-extensions",
+    "version": "1.1.0-r1"
+   },
+   {
+    "categories": [
+     "launchers"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "XOVI extension for windowed and fullscreen apps",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://ko-fi.com/asivery",
+    "downloads30d": 2396,
+    "downloadsAll": 15010,
+    "firstReleased": "2026-01-24T17:26:06Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-3.0",
+    "name": "appload",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.26"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.28"
+     }
+    ],
+    "osMax": "3.28",
+    "osMin": "3.26",
+    "provides": [
+     "launcher"
+    ],
+    "readmeUrl": "https://raw.githubusercontent.com/asivery/rm-appload/v0.6.0/README.MD",
+    "released": "2026-08-11T04:42:47Z",
+    "status": "maintained",
+    "upstreamAuthor": "asivery",
+    "url": "https://github.com/asivery/rm-appload",
+    "version": "0.5.3-r3"
+   },
+   {
+    "categories": [
+     "utilities"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "appload\u003e=0.5.3"
+    ],
+    "description": "Saver client for todos, bookmarks, and habits on reMarkable tablets",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 45,
+    "downloadsAll": 138,
+    "firstReleased": "2026-08-25T13:28:46Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "MIT",
+    "name": "saver-remarkable",
+    "osConstraints": null,
+    "osMax": null,
+    "osMin": null,
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/Saver-app/saver-remarkable/v0.2.0/README.md",
+    "released": "2026-11-17T23:00:07Z",
+    "status": "maintained",
+    "upstreamAuthor": "Saver-app",
+    "url": "https://github.com/Saver-app/saver-remarkable",
+    "version": "0.2.0-r1"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder",
+     "scroll-screen-up-or-down"
+    ],
+    "description": "Tap screen edges to scroll/navigate pages when toolbar is hidden.",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": null,
+    "downloads30d": 215,
+    "downloadsAll": 1032,
+    "firstReleased": "2026-02-23T13:54:58Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-2.0",
+    "name": "tap-to-change-view-or-page",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.26"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.26",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/ingatellent/xovi-qmd-extensions/17720f5bc49d6b6ddab1897c5672913981fb5fd4/README.md",
+    "released": "2026-11-17T23:00:10Z",
+    "status": "maintained",
+    "upstreamAuthor": "ingatellent",
+    "url": "https://github.com/ingatellent/xovi-qmd-extensions",
+    "version": "1.0.1-r5"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/changelogs/hide-dev-mode-icon.md",
+    "compatible": true,
+    "conflicts": [],
+    "depends": [
+     "qt-resource-rebuilder"
+    ],
+    "description": "Hides the developer mode icon next to the battery icon.",
+    "devices": [
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://buymeacoffee.com/rmitchellscott",
+    "downloads30d": 877,
+    "downloadsAll": 4190,
+    "firstReleased": "2026-01-09T04:32:21Z",
+    "hidden": false,
+    "isFramework": false,
+    "license": "GPL-3.0-only",
+    "name": "hide-dev-mode-icon",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.24"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.29"
+     }
+    ],
+    "osMax": "3.29",
+    "osMin": "3.24",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/rmitchellscott/xovi-qmd-extensions/84bf9eb8629d09ddd523a7895fde9d86208c7035/README.md#hidedevmodeicon",
+    "released": "2026-10-09T18:41:50Z",
+    "status": "maintained",
+    "upstreamAuthor": "rmitchellscott",
+    "url": "https://github.com/rmitchellscott/xovi-qmd-extensions",
+    "version": "1.0.2-r8"
+   },
+   {
+    "categories": [
+     "ui"
+    ],
+    "changelogUrl": null,
+    "compatible": false,
+    "conflicts": [
+     "four-finger-change-filter",
+     "gestik"
+    ],
+    "depends": [
+     "qt-resource-rebuilder",
+     "gestures-fouzr-base"
+    ],
+    "description": "Adds four-finger document drawer gesture",
+    "devices": [
+     "rm1",
+     "rm2",
+     "rmpp",
+     "rmppmove",
+     "rmppure"
+    ],
+    "donateUrl": "https://ko-fi.com/fouzr",
+    "downloads30d": 28,
+    "downloadsAll": 28,
+    "firstReleased": "2026-10-28T16:04:12Z",
+    "hidden": false,
+    "incompatibleReason": "os",
+    "isFramework": false,
+    "license": "GPL-3.0",
+    "name": "gestures-document-drawer",
+    "osConstraints": [
+     {
+      "operator": "\u003e=",
+      "version": "3.29"
+     },
+     {
+      "operator": "\u003c",
+      "version": "3.30"
+     }
+    ],
+    "osMax": "3.30",
+    "osMin": "3.29",
+    "provides": [],
+    "readmeUrl": "https://raw.githubusercontent.com/FouzR/xovi-extensions/5951652cf51f40a6ad872e3a7bc228cbafe86f39/README.md",
+    "released": "2026-11-21T17:12:49Z",
+    "status": "maintained",
+    "upstreamAuthor": "FouzR",
+    "url": "https://github.com/FouzR/xovi-extensions",
+    "version": "1.1.0-r1"
+   }
+  ],
+  "PackagesService.GetSystemTasksInfo": [
+   {
+    "id": "enable-updates",
+    "label": "Enable automatic updates",
+    "description": "Re-enable automatic software updates",
+    "requiresTerminal": true,
+    "needsWritableRoot": true
+   },
+   {
+    "id": "disable-updates",
+    "label": "Disable automatic updates",
+    "description": "Prevent automatic software updates",
+    "requiresTerminal": true,
+    "needsWritableRoot": true
+   },
+   {
+    "id": "restart-xochitl",
+    "label": "Restart reMarkable UI",
+    "description": "Restart the xochitl UI service",
+    "requiresTerminal": true,
+    "needsWritableRoot": false
+   }
+  ],
+  "PackagesService.GetUpgradeCandidates": {
+   "appload": {
+    "from": "1.4.0",
+    "to": "0.5.3-r3"
+   },
+   "koreader": {
+    "from": "2026.07.1",
+    "to": "2026.07.1-r2"
+   },
+   "xovi": {
+    "from": "0.2.4",
+    "to": "0.3.3-r3"
+   }
+  },
+  "PackagesService.SimulateInstall": {
+   "packages": [
+    "xovi-extensions",
+    "qt-resource-rebuilder",
+    "bettertoc",
+    "bettertoc-collapse"
+   ],
+   "requested": [
+    "bettertoc-collapse"
+   ]
+  },
+  "SystemService.GetAppVersion": "dev",
+  "SystemService.GetSettings": {
+   "proxyMode": true,
+   "suppressSystemFileWarnings": false,
+   "preventSleep": true,
+   "checkForUpdates": true,
+   "theme": "system",
+   "terminalTheme": "match",
+   "editorTheme": "match",
+   "sshAgentSocketPath": ""
+  }
+ }
+}
