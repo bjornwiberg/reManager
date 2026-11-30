@@ -1,84 +1,83 @@
 pragma Singleton
 import QtQuick
 
-// Clearing ghosting on the e-ink panel when a page or view changes. The panel updates only the pixels that change, with a fast waveform
-// that leaves traces of what was there; xochitl clears them with its GhostBuster (xofm.libs.ghostbuster: forceClearNow, viewChange),
-// as on its own page turns. AppLoad runs this app's QML in xochitl's engine, so the app looks for it there, the first time it is needed,
-// in the ways xochitl's QML reaches it, and logs which one worked. Where there is none (the tests, a desktop Qt), a short full-screen
-// black flash (Main.qml) does the same job: every pixel changes twice.
+// Ghosting on the e-ink panel. The panel updates only the pixels that change, with fast waveforms that can leave traces of what was
+// there. xochitl's own screens do not flash the whole screen for that: after drawing they ask the framebuffer to remove ghosting in
+// the background (EPFramebuffer.scheduleGhostRemoval), and keep a full clear (GhostBuster.forceClearNow) for when one is really needed.
+// AppLoad runs this app's QML in xochitl's engine, so the app uses the same, found the first time it is needed (logged):
+//
+//   - after a scroll, a page turn or a view change: scheduleGhostRemoval; nothing else after a scroll;
+//   - only where that is missing, a page turn or view change asks GhostBuster for a full clear;
+//   - where neither is there (the tests, a desktop Qt), a short black flash (Main.qml) stands in, so the tests see the call.
 QtObject {
     id: eink
 
     // Shown by Main.qml over everything while true.
     property bool flashing: false
+    property var framebuffer: null
     property var ghostBuster: null
     property bool resolved: false
-    property string found: ""
     property bool reported: false
+
+    function probe(uri, body) {
+        try {
+            return Qt.createQmlObject("import QtQuick\nimport " + uri + "\nQtObject { property var v: " + body + " }", eink, "eink-probe").v
+        } catch (e) {
+            return null
+        }
+    }
 
     function resolve() {
         if (resolved)
             return
         resolved = true
-        var candidates = [
-            // xochitl's own QML reaches it as root.ghostBuster: a property of an item above this app's root.
-            function() {
-                for (var p = Keyboard.root ? Keyboard.root.parent : null; p; p = p.parent)
-                    if (p.ghostBuster !== undefined && p.ghostBuster)
-                        return p.ghostBuster
-                return null
-            },
-            function() { return typeof ghostBuster !== "undefined" ? ghostBuster : null },
-            function() { return Qt.createQmlObject("import QtQuick\nimport xofm.libs.ghostbuster\nQtObject { property var gb: GhostBuster }", eink, "eink-probe").gb },
-            function() { return Qt.createQmlObject("import QtQuick\nimport xofm.libs.ghostbuster\nGhostBuster {}", eink, "eink-probe") }
-        ]
-        var names = ["ghostBuster of a parent item", "context property ghostBuster", "singleton GhostBuster", "GhostBuster object"]
-        for (var i = 0; i < candidates.length; i++) {
-            try {
-                var gb = candidates[i]()
-                if (gb && (typeof gb.forceClearNow === "function" || typeof gb.viewChange === "function")) {
-                    ghostBuster = gb
-                    found = names[i]
-                    break
-                }
-            } catch (e) {
-                var why = e.qmlErrors && e.qmlErrors.length ? e.qmlErrors[0].message : String(e.message || e).split("\n")[0]
-                console.log("eink: no " + names[i] + ": " + why)
+        // EPFramebuffer, the way xochitl's QML names it; the module it is in is not known for certain.
+        var uris = ["xofm.libs.epaper", "common", "device", "com.remarkable"]
+        for (var i = 0; i < uris.length && !framebuffer; i++) {
+            var fb = probe(uris[i], "EPFramebuffer")
+            if (fb && typeof fb.scheduleGhostRemoval === "function") {
+                framebuffer = fb
+                console.log("eink: EPFramebuffer from " + uris[i])
             }
         }
-        if (ghostBuster) {
-            var members = []
-            for (var key in ghostBuster) members.push(key)
-            console.log("eink: using xochitl's " + found + "; members: " + members.join(", "))
-        } else {
-            // What there is to go on next time: the items above the app, and GhostBuster's enums if the type is there.
-            var chain = []
-            for (var p = Keyboard.root ? Keyboard.root.parent : null; p && chain.length < 12; p = p.parent)
-                chain.push(String(p).split("(")[0] + (p.objectName ? "#" + p.objectName : ""))
-            console.log("eink: xochitl's GhostBuster not reachable; using a black flash. Parents: " + chain.join(" < "))
-            try {
-                var type = Qt.createQmlObject("import QtQuick\nimport xofm.libs.ghostbuster\nQtObject { property var t: GhostBuster }", eink, "eink-probe").t
-                var keys = []
-                for (var k in type) keys.push(k + "=" + type[k])
-                console.log("eink: GhostBuster type: " + keys.join(", "))
-            } catch (e) {}
+        // GhostBuster: xochitl's QML reaches it as root.ghostBuster, a property of an item above this app.
+        for (var p = Keyboard.root ? Keyboard.root.parent : null; p && !ghostBuster; p = p.parent)
+            if (p.ghostBuster !== undefined && p.ghostBuster)
+                ghostBuster = p.ghostBuster
+        console.log("eink: scheduleGhostRemoval " + (framebuffer ? "found" : "not found") + "; GhostBuster " + (ghostBuster ? "found" : "not found"))
+        // For the next step: what ScreenModeItem (xochitl marks areas of the screen as UI, Content, Animation…) offers.
+        var item = probe("xofm.libs.epaper", "ScreenModeItem")
+        if (item) {
+            var keys = []
+            for (var k in item) keys.push(k + (typeof item[k] === "number" ? "=" + item[k] : ""))
+            console.log("eink: ScreenModeItem: " + keys.join(", "))
         }
     }
 
-    // After the new page has been drawn. A new page or view is also where typing ends.
-    // After a scroll, a moment longer, so a few quick swipes end in one clear.
+    // After the new content has been drawn; after a scroll a moment longer, so a few quick swipes end in one request.
+    // A new page or view is also where typing ends.
     function clear(reason) {
         Keyboard.hide()
-        pending.interval = reason === "scroll" ? 500 : 60
+        pending.reason = reason
+        pending.interval = reason === "scroll" ? 400 : 60
         pending.restart()
     }
 
     property Timer pending: Timer {
-        interval: 60
+        property string reason: ""
         onTriggered: {
             eink.resolve()
-            // forceClearNow(key): the key names who asks (xochitl's metadata on OS 3.28). With the GhostBuster there, the black flash
-            // is never used: on the colour panel it leaves colour ghosting of its own.
+            if (eink.framebuffer) {
+                try {
+                    eink.framebuffer.scheduleGhostRemoval()
+                    return
+                } catch (e) {
+                    if (!eink.reported) console.log("eink: scheduleGhostRemoval failed: " + e)
+                    eink.reported = true
+                }
+            }
+            if (reason === "scroll")
+                return
             if (eink.ghostBuster) {
                 try {
                     eink.ghostBuster.forceClearNow("remanager")

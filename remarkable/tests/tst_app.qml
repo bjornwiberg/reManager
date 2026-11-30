@@ -298,20 +298,25 @@ TestCase {
         compare(findChild(dialog, "dialog-message").text, "Nothing happened for a long time, so reManager stopped waiting.")
     }
 
-    // The lists scroll; when a scroll stops the panel's ghosting is cleared: here, with no xochitl GhostBuster, by a short black flash.
-    function test_scrollingClearsGhostingWhenItStops() {
+    // The lists scroll. A scroll never clears the whole screen (on the tablet it only asks for xochitl's background ghost removal); a
+    // view change does, where nothing gentler is there: here, with no xochitl, by the black flash that stands in for it.
+    function test_scrollingNeverClearsTheWholeScreen() {
         var root = start({})
         findChild(root, "mods-view").mode = "all"
         wait(100)
-        var list = findChild(root, "discover-list")
-        var flick = findChild(list, "mod-list-flickable")
+        var flick = findChild(findChild(root, "discover-list"), "mod-list-flickable")
         verify(flick.contentHeight > flick.height, "the catalog is longer than the screen")
         var flash = findChild(root, "eink-flash")
         tryVerify(function() { return !flash.visible }, 2000)
+        var seen = false
+        flash.visibleChanged.connect(function() { if (flash.visible) seen = true })
         mouseDrag(flick, flick.width / 2, flick.height * 0.8, 0, -flick.height * 0.5)
         tryVerify(function() { return flick.contentY > 0 && !flick.moving }, 3000, "it scrolled")
-        tryVerify(function() { return flash.visible }, 2000, "the flash shows after the scroll")
-        tryVerify(function() { return !flash.visible }, 1000, "and ends")
+        wait(800)
+        verify(!seen, "a scroll cleared the whole screen")
+        root.section = "system"
+        tryVerify(function() { return seen }, 2000, "a view change clears it")
+        root.section = "mods"
         // A new list starts at the top.
         findChild(root, "mods-view").mode = "starred"
         wait(50)

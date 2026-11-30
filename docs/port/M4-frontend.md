@@ -87,7 +87,7 @@ The handover asks for AppLoad's PC emulator. I used Qt Quick Test with a mock of
 
 ## Deviations from the mockups
 
-- **The lists and the README scroll** instead of paging, after the first runs on a Paper Pro. Each scroll that stops asks xochitl's GhostBuster (`forceClearNow`) to clear the panel's ghosting (`components/Eink.qml`); page turns and view changes do too. The System view and the time-zone list still page.
+- **The lists and the README scroll** instead of paging, after the first runs on a Paper Pro. As xochitl's own screens do, nothing flashes the whole screen: a scroll, page turn or view change asks the framebuffer for its background ghost removal (`EPFramebuffer.scheduleGhostRemoval`, `components/Eink.qml`); only where that is missing does a page turn or view change ask GhostBuster for a full clear. The System view and the time-zone list still page.
 
 - **No Settings button in the header.** The desktop's settings (proxy mode, theme, update checks) are not in v1.
 - **No "Repair Vellum" in System.** Bootstrap and cleanup of Vellum are not v1 methods, and the app runs only when Vellum works.
