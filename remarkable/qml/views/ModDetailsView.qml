@@ -10,6 +10,7 @@ Rectangle {
     property var app
     property string name: ""
     property string tab: "overview"
+    onTabChanged: Eink.clear("tab")
     property int readmePage: 0
     property var readme: []
     property string readmeState: ""      // "", loading, failed, none

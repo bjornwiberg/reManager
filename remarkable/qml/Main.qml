@@ -318,4 +318,26 @@ Rectangle {
         }
         buttons: [Button { text: "Close"; onClicked: commandsDialog.shown = false }]
     }
+
+    // A tap anywhere that is not a control ends typing: under everything, it gets only the presses nothing else takes, and passes them on.
+    Component.onCompleted: Keyboard.root = root
+    MouseArea {
+        anchors.fill: parent
+        z: -1
+        onPressed: function(mouse) { Keyboard.hide(); mouse.accepted = false }
+    }
+
+    // A view change clears the panel's ghosting (Eink.qml), as a page turn does.
+    onSectionChanged: Eink.clear("section")
+    onOverlayChanged: Eink.clear("overlay")
+    onDetailNameChanged: Eink.clear("details")
+
+    // Eink's fallback where xochitl's GhostBuster is not reachable: every pixel goes black and back.
+    Rectangle {
+        objectName: "eink-flash"
+        anchors.fill: parent
+        z: 1000
+        color: "black"
+        visible: Eink.flashing
+    }
 }

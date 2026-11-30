@@ -1,4 +1,6 @@
 singleton Theme 1.0 Theme.qml
+singleton Eink 1.0 Eink.qml
+singleton Keyboard 1.0 Keyboard.qml
 Button 1.0 Button.qml
 Icon 1.0 Icon.qml
 IconButton 1.0 IconButton.qml

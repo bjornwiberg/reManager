@@ -298,6 +298,44 @@ TestCase {
         compare(findChild(dialog, "dialog-message").text, "Nothing happened for a long time, so reManager stopped waiting.")
     }
 
+    // A page turn clears the panel's ghosting: here, with no xochitl GhostBuster, by a short black flash that ends by itself.
+    function test_pageTurnClearsGhosting() {
+        var root = start({})
+        findChild(root, "mods-view").mode = "all"
+        wait(100)
+        var flash = findChild(root, "eink-flash")
+        tryVerify(function() { return !flash.visible }, 2000)
+        click(findChild(root, "discover-list"), "pager-next")
+        tryVerify(function() { return flash.visible }, 1000, "the flash shows after the page turn")
+        tryVerify(function() { return !flash.visible }, 1000, "and ends")
+    }
+
+    // The keyboard covers Apply and has no key to close it: Enter, Clear, another view and a tap elsewhere each end typing.
+    function test_typingEndsSoTheKeyboardGoesAway() {
+        var root = start({})
+        var input = findChild(root, "search-input")
+        function type(text) { input.forceActiveFocus(); input.text = text; verify(input.activeFocus, "typing") }
+
+        type("jq")
+        input.accepted()
+        verify(!input.activeFocus, "Enter ends typing")
+
+        type("jq")
+        mouseClick(findChild(root, "search-input").parent.children[2])
+        verify(!input.activeFocus, "Clear ends typing")
+        compare(input.text, "")
+
+        type("jq")
+        root.section = "system"
+        wait(150)
+        verify(!input.activeFocus, "another view ends typing")
+        root.section = "mods"
+
+        type("x")
+        mouseClick(root, root.width / 2, root.height * 0.75)
+        verify(!input.activeFocus, "a tap elsewhere ends typing")
+    }
+
     function test_systemViewTurnsOffAutomaticUpdates() {
         var root = start({ "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true }, "PackagesService.RunSystemTask": null })
         click(root, "segment-system")

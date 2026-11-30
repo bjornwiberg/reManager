@@ -8,6 +8,7 @@ Item {
     id: view
     property var app
     property string tab: "discover"
+    onTabChanged: Eink.clear("tab")
     property string mode: "overview"     // overview | all | starred | category
     property string category: ""
     property string sort: "popular"

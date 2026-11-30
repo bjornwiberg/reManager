@@ -1,8 +1,11 @@
 import QtQuick
 
+// The search field. The tablet's keyboard covers the bottom of the screen, Apply included, so it goes away on Enter, on Clear, and
+// whenever Keyboard.hide() is called (a tap elsewhere, another view, a page turn).
 Rectangle {
     id: field
     property alias text: input.text
+    readonly property bool typing: input.activeFocus
     property string placeholder: "Search mods…"
     signal accepted()
     implicitHeight: Theme.px(56)
@@ -19,7 +22,7 @@ Rectangle {
         font.pixelSize: Theme.px(18)
         color: Theme.ink
         clip: true
-        onAccepted: field.accepted()
+        onAccepted: { field.accepted(); Keyboard.hide() }
         Text { visible: !input.text && !input.activeFocus; text: field.placeholder; color: Theme.muted; font: input.font }
     }
     IconButton {
@@ -28,6 +31,6 @@ Rectangle {
         icon: "close"; name: "Clear search"; borderless: true; side: 44
         anchors.right: parent.right; anchors.rightMargin: Theme.px(6)
         anchors.verticalCenter: parent.verticalCenter
-        onClicked: input.text = ""
+        onClicked: { input.text = ""; Keyboard.hide() }
     }
 }

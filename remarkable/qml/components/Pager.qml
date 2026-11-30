@@ -8,6 +8,8 @@ Row {
     property string noun: "Page"
     signal moved(int page)
     visible: pages > 1
+    // Every page turn clears the panel's ghosting, whoever handles moved.
+    onMoved: Eink.clear("page")
     spacing: Theme.px(10)
 
     IconButton {
