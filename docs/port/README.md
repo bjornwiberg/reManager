@@ -1,6 +1,14 @@
 # reManager on the tablet (AppLoad port)
 
-reManager running on the reMarkable itself, as an AppLoad app, so mods can be browsed, installed, removed and upgraded without a computer or phone. Work happens on the `port/appload` branch of a fork of `rmitchellscott/reManager`. Nothing has been proposed upstream.
+reManager running on the reMarkable itself, as an AppLoad app, so mods can be browsed, installed, removed and upgraded without a computer or phone. Version 1.0.0, tested on a reMarkable Paper Pro (OS 3.28, Qt 6.10.3). Work happens on the `port/appload` branch of a fork of `rmitchellscott/reManager`. Nothing has been proposed upstream.
+
+## For users
+
+| Document | What |
+|---|---|
+| [USER-GUIDE.md](USER-GUIDE.md) | how to use it: every screen, changes, following, System, e-ink, sleep, troubleshooting |
+| [INSTALL.md](INSTALL.md) | installing it (from the release, or built yourself), updating, removing, after an OS update |
+| [remarkable/README.md](../../remarkable/README.md) | the package's page in the Vellum catalog |
 
 ## Screenshots
 
@@ -18,9 +26,17 @@ Rendered from the app's QML by Qt with recorded demo data (`scripts/remarkable/d
 |---|---|---|
 | <img src="screenshots/system.png" width="260" alt="System: attention, device, maintenance"> | <img src="screenshots/qr.png" width="260" alt="A project link as a QR code"> | <img src="screenshots/move.png" width="260" alt="The Paper Pro Move's narrower screen"> |
 
+| Installed | Upgrades | Incompatible mods, last |
+|---|---|---|
+| <img src="screenshots/installed.png" width="260" alt="Installed, with a removal staged"> | <img src="screenshots/upgrades.png" width="260" alt="Upgrades"> | <img src="screenshots/incompatible.png" width="260" alt="Incompatible mods, dimmed with their reason"> |
+
+| From developers you follow | A sideloaded mod's details | |
+|---|---|---|
+| <img src="screenshots/follow.png" width="260" alt="New mods from a followed developer"> | <img src="screenshots/own-details.png" width="260" alt="Details from what Vellum has installed"> | |
+
 | Landscape | Landscape, System |
 |---|---|
-| <img src="screenshots/landscape.png" width="400" alt="All mods in landscape"> | <img src="screenshots/landscape-system.png" width="400" alt="System in landscape, two columns"> |
+| <img src="screenshots/landscape.png" width="400" alt="All mods in landscape, three columns"> | <img src="screenshots/landscape-system.png" width="400" alt="System in landscape, two columns"> |
 
 ## Status
 
@@ -31,7 +47,7 @@ Rendered from the app's QML by Qt with recorded demo data (`scripts/remarkable/d
 | [M2 Headless backend](M2-backend.md) | done | AppLoad protocol (`internal/appload`), Wails bindings as the API, v1 allowlist |
 | [M3 Surviving restarts](M3-surviving-restarts.md) | done | relay and daemon, leaves xochitl's cgroup; operation and plan results kept on disk |
 | [M4 QML frontend](M4-frontend.md) | done | all ten mockup views; the backend applies plans and answers prompts nobody can |
-| [M5 Packaging](M5-packaging.md), [INSTALL](INSTALL.md) | done, except the smoke test on a real tablet | AppLoad app, Vellum recipe, install paths 1 to 3 tested on the fake tablet |
+| [M5 Packaging](M5-packaging.md), [INSTALL](INSTALL.md) | done; tested on a real Paper Pro | AppLoad app, Vellum recipe, install paths 1 to 3 tested on the fake tablet; sideloaded and used on a Paper Pro (OS 3.28) |
 | [M6 Other models](M6-other-models.md) | done in emulation | armv7 builds run under emulation; every screen size checked, upright and in landscape |
 
 ## Where things are
@@ -42,6 +58,7 @@ Rendered from the app's QML by Qt with recorded demo data (`scripts/remarkable/d
 | `connectionservice_dial_remarkable.go` | routes `dialTablet` to localssh |
 | `services.go` | the service wiring shared by both entry points (moved from `main.go`) |
 | `appload_watch_remarkable.go` | stalled operations, keep-awake only while something runs ([M5](M5-packaging.md#sleep-and-network-loss)) |
+| `appload_localinfo_remarkable.go` | `Backend.LocalPackageInfo`: an installed mod the catalog lacks, from `vellum info` |
 | `internal/localssh`, `internal/appload`, `internal/detach` | local SSH server, AppLoad framing, cgroup escape |
 | `remarkable/` | QML frontend, its tests and tools, AppLoad manifest |
 | `packaging/vellum/remanager-appload/VELBUILD` | the Vellum recipe |
@@ -65,13 +82,13 @@ go test ./... && go test -tags remarkable ./...                 # unit tests, de
 go test -tags integration .                                     # Docker fake tablet; needs network for Vellum's index
 scripts/remarkable/test-qml.sh                                  # QML frontend, headless Qt in Docker
 scripts/remarkable/test-armv7.sh                                # armv7 builds under emulation
-scripts/remarkable/package.sh && scripts/remarkable/build-apk.sh  # the app and its apk
+VERSION=1.0.0 scripts/remarkable/package.sh && scripts/remarkable/build-apk.sh  # the app and its apk
 scripts/remarkable/docs-screenshots.sh                          # the screenshots above
 ```
 
 ## Open
 
-- **Smoke test on a real Paper Pro.** The checklist is in [M5](M5-packaging.md), including sleep during a download and rotation. After that, a reMarkable 2 and a Paper Pro Move.
-- **Before submitting to Vellum:** fill in the recipe's maintainer, publish the tarballs as a release, and compute the checksums.
+- **Still to try on a real tablet:** sleep during a download, keep-awake with the shortest sleep timeout, and AppLoad's rotation ([M5](M5-packaging.md) checklist); then a reMarkable 2 and a Paper Pro Move.
+- **Publishing:** the recipe's maintainer, the `appload-v1.0.0` release with its tarballs, the checksums, and a pull request to the Vellum repository.
 - **Before any PR upstream:** ask the maintainer about AI-written code (handover, risk 4).
 - **Four integration tests fail on this machine** regardless of the port. Three are the live Vellum index having moved past the fake tablet's OS 3.27; one is Docker Desktop on macOS. See [M0](M0-baseline.md).

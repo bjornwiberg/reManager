@@ -90,7 +90,7 @@ Install from [Google Play](https://play.google.com/store/apps/details?id=io.scot
 
 ### On the reMarkable itself (experimental)
 
-reManager can also run on the tablet as an [AppLoad](https://github.com/asivery/rm-appload) app, to browse, install, remove and upgrade mods without a computer. It is not in the Vellum index yet; see [docs/port/INSTALL.md](docs/port/INSTALL.md) to build and sideload it, and [docs/port](docs/port/README.md) for how it works.
+reManager can also run on the tablet as an [AppLoad](https://github.com/asivery/rm-appload) app, to browse, install, remove and upgrade mods without a computer. Install it with [docs/port/INSTALL.md](docs/port/INSTALL.md); how to use it is in the [user guide](docs/port/USER-GUIDE.md), and how it works in [docs/port](docs/port/README.md).
 
 <img src="docs/port/screenshots/all.png" width="300" alt="reManager on the tablet: all mods, with changes staged"> <img src="docs/port/screenshots/details.png" width="300" alt="reManager on the tablet: a mod's details">
 

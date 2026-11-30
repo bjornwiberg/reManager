@@ -12,24 +12,26 @@ First target: reMarkable Paper Pro. The same steps work for the reMarkable 1 and
 
 ## Install it today
 
-### 1. Build the package (on a computer)
+### 1. Get the package
 
-You need Git, Go 1.26, Node.js with npm, and Docker (running). On a Mac or Linux:
+**Download it** from the [v1.0.0 release](https://github.com/bjornwiberg/reManager/releases/tag/appload-v1.0.0): `remanager-appload-1.0.0-r0-aarch64.apk` for a Paper Pro or Paper Pro Move, `remanager-appload-1.0.0-r0-armv7.apk` for a reMarkable 1 or 2.
+
+**Or build it yourself.** You need Git, Go 1.26, Node.js with npm, and Docker (running). On a Mac or Linux:
 
 ```sh
-git clone -b port/appload https://github.com/bjornwiberg/reManager.git
+git clone -b appload-v1.0.0 https://github.com/bjornwiberg/reManager.git
 cd reManager
 scripts/prepare-wails-fork.sh          # once: patches the Wails dependency
 (cd frontend && npm ci)                # once: the frontend logic the tablet app shares
-scripts/remarkable/package.sh          # the app, built and checked
-scripts/remarkable/build-apk.sh        # the package
+VERSION=1.0.0 scripts/remarkable/package.sh   # the app, built and checked
+scripts/remarkable/build-apk.sh                # the package
 ```
 
-The package is `build/remarkable/remanager-appload-0.1.0-r0-aarch64.apk`. For a reMarkable 1 or 2, build the armv7 one instead:
+The package is `build/remarkable/remanager-appload-1.0.0-r0-aarch64.apk`. For a reMarkable 1 or 2, build the armv7 one instead:
 
 ```sh
 scripts/remarkable/package.sh build/remarkable arm
-scripts/remarkable/build-apk.sh build/remarkable armv7    # remanager-appload-0.1.0-r0-armv7.apk
+scripts/remarkable/build-apk.sh build/remarkable armv7    # remanager-appload-1.0.0-r0-armv7.apk
 ```
 
 The package is unsigned, which is why the install below needs `--allow-untrusted`.
@@ -61,13 +63,13 @@ If that reports no candidate or an OS mismatch, AppLoad does not support your OS
 From the computer:
 
 ```sh
-scp build/remarkable/remanager-appload-0.1.0-r0-aarch64.apk root@10.11.99.1:/tmp/
+scp build/remarkable/remanager-appload-1.0.0-r0-aarch64.apk root@10.11.99.1:/tmp/
 ```
 
 On the tablet, over SSH:
 
 ```sh
-vellum add --allow-untrusted /tmp/remanager-appload-0.1.0-r0-aarch64.apk
+vellum add --allow-untrusted /tmp/remanager-appload-1.0.0-r0-aarch64.apk
 ```
 
 Vellum installs AppLoad, `qt-resource-rebuilder` and `xovi` from the index along with it. If it asks to rebuild the hashtable or how to start the interface, accept the defaults.
@@ -82,11 +84,11 @@ systemctl restart xochitl
 
 On the tablet, open **AppLoad** from the sidebar in My files. If reManager is not listed, tap **Reload** (top right). Tap **reManager** to start it. To close it, tap Close, or swipe down about a centimetre from the middle of the top edge ([AppLoad's README](https://github.com/asivery/rm-appload)).
 
-From then on the tablet manages its own mods, and you can close the SSH session.
+From then on the tablet manages its own mods, and you can close the SSH session. How to use it: [USER-GUIDE.md](USER-GUIDE.md).
 
 ### Updating and removing
 
-- **Update:** after `git pull`, build again (step 1), then copy the new package over and run the same `vellum add --allow-untrusted …` (step 4). Until reManager is in the index, its Upgrades tab cannot offer updates to itself.
+- **Update:** download (or build) the new package, copy it over and run the same `vellum add --allow-untrusted …` (step 4). Until reManager is in the index, its Upgrades tab cannot offer updates to itself.
 - **Remove:** `vellum del remanager-appload`. AppLoad and your other mods stay.
 
 ## Testing it on your own tablet

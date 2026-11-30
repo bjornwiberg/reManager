@@ -4,8 +4,8 @@
 # release, and run the repository's scripts/update-checksums.sh.
 maintainer="[maintainer name] <[maintainer email]>"
 pkgname=remanager-appload
-pkgver=0.1.0
-pkgrel=16
+pkgver=1.0.0
+pkgrel=0
 upstream_author="bjornwiberg"
 category="utilities"
 pkgdesc="Browse, install, remove and upgrade mods on the tablet itself, without a computer"

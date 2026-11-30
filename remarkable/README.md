@@ -6,13 +6,13 @@ Browse, install, remove and upgrade mods on your reMarkable itself, without a co
 
 ## What it does
 
-- **Discover:** an overview of popular and recently added mods and their developers; every mod by category, starred or by developer, as cards or a list, sorted by popularity, downloads, date or name; search.
-- **Details:** what a mod does (its README), version, licence, compatibility with your tablet and OS, dependencies, conflicts and categories; project and donation links as QR codes to open on a phone.
-- **Changes:** stage installs, removals and upgrades, review them, then apply them in one go. Dependencies, alternatives and conflicts are worked out first, as in reManager on a computer.
+- **Discover:** an overview of mods from developers you follow, popular this month, recently added, and developers; every mod by category, starred or by developer, as cards or a list, sorted by popularity, downloads, date or name; search. Mods that do not suit your tablet come last, with the reason.
+- **Details:** what a mod does (its README), version, licence, status, downloads, OS range, compatibility with your tablet, models, dependencies, conflicts and categories; project and donation links as QR codes to open on a phone.
+- **Changes:** stage installs, removals and upgrades, see them marked, review them, then apply them in one go. Dependencies, alternatives and conflicts are worked out first, as in reManager on a computer.
 - **Follow** developers to see their new mods at the top of Discover.
-- **System:** the tablet's model and OS, restart the interface, rescan the library, reset the sleep screen, set the time zone, run mod commands, and turn automatic OS updates off.
+- **System:** automatic OS updates on or off; your OS, the newest reMarkable offers, and whether your mods have builds for it; the hashtable's state and rebuild; the tablet's model; restart the interface, rescan the library, reset the sleep screen, set the time zone, run mod commands.
 
-Changes carry on if you close the app, and through the interface restarts some mods need; the result is shown next time you open it.
+Changes carry on if you close the app, and through the interface restarts some mods need; the result is shown next time you open it. The full guide: [USER-GUIDE.md](https://github.com/bjornwiberg/reManager/blob/appload-v1.0.0/docs/port/USER-GUIDE.md).
 
 ## Opening it
 
@@ -25,7 +25,7 @@ An OS update turns mods off, this app included, until they are re-enabled: run `
 ## Good to know
 
 - The tablet stays awake while changes are applied; putting it to sleep with the power button can cut a download off. If that happens, the app says so and **Retry** applies the changes again.
-- The first target is the reMarkable Paper Pro; the Paper Pro Move and the reMarkable 1 and 2 are supported too.
+- Made for and tested on the reMarkable Paper Pro (OS 3.28); the Paper Pro Move and the reMarkable 1 and 2 are supported, tested in emulation. It runs wherever AppLoad does.
 
 ## Licence and credits
 

@@ -36,28 +36,40 @@ To submit it to the Vellum repository:
 
 See [INSTALL.md](INSTALL.md). `TestPortInstallOverSSH` and `TestPortInstallThroughDesktopReManager` cover paths 1, 2 and 3 against the fake tablet (`FAKE_VELLUM=off`, a 3.29 OS). Both pass.
 
-## Smoke test on the Paper Pro (manual, not done)
+## On a real Paper Pro
 
-Not run: the handover says to ask before anything runs against a real tablet, and none was available. To do it:
+Björn's Paper Pro (OS 3.28.0.172, Qt 6.10.3, AppLoad 0.6.0), with the package sideloaded over SSH (`vellum add --allow-untrusted`) at his request, on 30 November 2026. Seen there, from the tablet's logs and his reports:
 
-1. `scripts/remarkable/package.sh && scripts/remarkable/build-apk.sh`, copy `build/remarkable/remanager-appload-*.apk` to the tablet, then `vellum add --allow-untrusted /tmp/remanager-appload-*.apk`.
+- **Loads and runs:** after one fix (below), the app opens in AppLoad, its backend starts and connects, Discover, Installed and System show the tablet's state, and the backend leaves xochitl's cgroup at every start (`left 5 cgroup hierarchies`) and stops when the app closes with nothing running.
+- **Install and removal:** `remarkdown` installed and removed through reManager (`plan … succeeded`, `vellum add` and `vellum del` in its command logs).
+- **What the tablet showed that the tests had not** (each fixed and covered by a test since):
+  - Its Qt is built without accessibility: `Accessible` attached properties stopped `Button.qml` from loading ("Type Button unavailable"). The tests now run on Qt 6.10.3, the tablet's version, and fail on `Accessible` and on library functions Qt 6.10 lacks (the follow feed's `Array.flatMap` never worked).
+  - `supportsScaling: false` fixed the app's size at launch, so it did not follow the tablet into landscape.
+  - A frontend opened while the backend was still connecting got no device and never loaded the catalog.
+  - The keyboard stayed after a search and covered Apply.
+  - Ghosting on page changes and scrolls: the app now uses xochitl's own background ghost removal (`EPFramebuffer.scheduleGhostRemoval`), found at run time.
+  - Opening a long list built every card at once and was slow; lists now create what is on screen.
+  - A sideloaded package (reManager itself) had empty details; they now come from `vellum info`.
+
+## Still to try on a real tablet
+
+1. `VERSION=1.0.0 scripts/remarkable/package.sh && scripts/remarkable/build-apk.sh`, or the release's apk; copy it to the tablet, then `vellum add --allow-untrusted /tmp/remanager-appload-*.apk`.
 2. Restart the interface. Open AppLoad, then reManager. Check:
    - the header says Paper Pro;
    - Discover lists mods;
    - Installed matches `vellum list -I`.
-3. **Install** a small mod with no hooks (jq or less): stage it, Apply, Done. Check `vellum list -I`.
-4. **Uninstall** it: Installed, the trash icon, Apply.
-5. **Upgrade:** install an older release over SSH (`vellum add <mod>=<older>`), then Upgrades, Upgrade, Apply.
-6. **With a xochitl restart:** install a hashtable mod (one that depends only on `qt-resource-rebuilder`). Answer Build hashtable, then Start with mods. The interface restarts; reopen reManager. The banner should say Last changes applied.
-7. **Close, keep installing:** start the same kind of install, tap Close, then Close, keep installing. Wait for the restart, reopen, and check the result banner.
-8. In `/run/remanager/backend.log` check:
+3. ~~Install and uninstall a small mod~~ (done, above).
+4. **Upgrade:** install an older release over SSH (`vellum add <mod>=<older>`), then Upgrades, Upgrade, Apply.
+5. **With a xochitl restart:** install a hashtable mod (one that depends only on `qt-resource-rebuilder`). Answer Build hashtable, then Start with mods. The interface restarts; reopen reManager. The banner should say Last changes applied.
+6. **Close, keep installing:** start the same kind of install, tap Close, then Close, keep installing. Wait for the restart, reopen, and check the result banner.
+7. In `/run/remanager/backend.log` check:
    - `left N cgroup hierarchies`;
    - no `could not leave xochitl's cgroup`;
    - `plan … succeeded`.
-9. **Swipe** from the top center to the middle with nothing running. `pgrep -f 'entry --daemon'` should be empty within a few seconds.
-10. **Sleep during a download:** stage a large mod (micro), Apply, and press the power button while it says Downloading. Wake it after about a minute. The plan should either finish or fail within about a minute with a reason, never stay on Applying; Retry should then work. Repeat with a sleep of ten minutes or more, and with Wi-Fi turned off instead of sleeping.
-11. **Keep-awake:** with the screen-sleep timeout at its shortest, start an install and leave the tablet: it should not sleep until the install ends, and should sleep as usual once it has.
-12. **Rotation:** turn the tablet to landscape with reManager open, and back. Check whether AppLoad turns its window, and that the layout follows ([M6](M6-other-models.md)).
+8. **Swipe** from the top center to the middle with nothing running. `pgrep -f 'entry --daemon'` should be empty within a few seconds.
+9. **Sleep during a download:** stage a large mod (micro), Apply, and press the power button while it says Downloading. Wake it after about a minute. The plan should either finish or fail within about a minute with a reason, never stay on Applying; Retry should then work. Repeat with a sleep of ten minutes or more, and with Wi-Fi turned off instead of sleeping.
+10. **Keep-awake:** with the screen-sleep timeout at its shortest, start an install and leave the tablet: it should not sleep until the install ends, and should sleep as usual once it has.
+11. **Rotation:** turn the tablet to landscape with reManager open, and back. Check whether AppLoad turns its window, and that the layout follows ([M6](M6-other-models.md)).
 
 Things to watch, which the fake tablet cannot show:
 
