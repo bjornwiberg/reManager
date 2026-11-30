@@ -267,8 +267,8 @@ Item {
                     anchors.fill: parent
                     visible: listing.shown === "developers"
                     objectName: "developer-list"
-                    // As the card grid: columns of at least 290, up to four.
-                    readonly property int columns: Math.max(1, Math.min(4, Math.floor(width / Theme.u / 290)))
+                    // As the card grid: columns of at least 290, up to three.
+                    readonly property int columns: Math.max(1, Math.min(3, Math.floor(width / Theme.u / 290)))
                     readonly property real gap: Theme.px(14)
                     clip: true
                     model: visible ? view.developers : []

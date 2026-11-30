@@ -18,9 +18,9 @@ GridView {
     property string activeCategory: ""
     signal opened(string name)
 
-    // As many columns as cards of at least minCardWidth fit, up to four: two on a Paper Pro upright, four in landscape, one on a Move.
+    // As many columns as cards of at least minCardWidth fit, up to three: two on a Paper Pro upright, three in landscape, one on a Move.
     readonly property real minCardWidth: 290
-    readonly property int columns: Math.max(1, Math.min(4, Math.floor(width / Theme.u / minCardWidth)))
+    readonly property int columns: Math.max(1, Math.min(3, Math.floor(width / Theme.u / minCardWidth)))
     readonly property real gap: Theme.px(14)
     // Cards are equally wide with a gap between them; a card's place in its cell follows from its column.
     readonly property real cardWidth: (width - gap * (columns - 1)) / columns

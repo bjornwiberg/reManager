@@ -93,8 +93,8 @@ Item {
             tryVerify(function() { return cards.itemAtIndex(0) !== null }, 2000)
             var firstCard = cards.itemAtIndex(0).children[0]
             verify(firstCard && firstCard.height <= cards.height, "a card fits on screen")
-            // Columns follow the width: at least three on a Paper Pro on its side.
-            if (data.tag === "Paper Pro landscape") verify(cards.columns >= 3, cards.columns + " columns")
+            // Columns follow the width, up to three: three on a Paper Pro on its side.
+            if (data.tag === "Paper Pro landscape") compare(cards.columns, 3, "three columns, at most")
             if (data.tag === "Paper Pro Move") compare(cards.columns, 1)
             findChild(root, "mods-view").viewMode = "list"
             wait(200)
