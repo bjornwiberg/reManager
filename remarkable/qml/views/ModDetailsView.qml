@@ -11,7 +11,6 @@ Rectangle {
     property string name: ""
     property string tab: "overview"
     onTabChanged: Eink.clear("tab")
-    property int readmePage: 0
     property var readme: []
     property string readmeState: ""      // "", loading, failed, none
     property var releases: []
@@ -21,14 +20,13 @@ Rectangle {
     color: Theme.paper
     readonly property var pkg: app.packageNamed(name) || { name: name, description: "", depends: [] }
     readonly property string action: app.actionFor(name)
-    readonly property var pages: Markdown.paginate(readme, Math.max(400, Math.floor(readmeArea.height / Theme.px(26)) * 55))
 
     onNameChanged: load()
     Component.onCompleted: load()
 
     function load() {
         tab = "overview"
-        readmePage = 0
+        readmeFlick.contentY = 0
         readme = []
         releases = []
         if (!name) return
@@ -167,12 +165,12 @@ Rectangle {
                 }
             }
         }
-        // The README, paged; tapping a block with links shows the first as a QR code.
+        // The README, scrolling (ghosting cleared once a scroll stops); tapping a block with links shows the first as a QR code.
         Item {
             id: readmeArea
             visible: view.tab === "overview"
             anchors.top: parent.top; anchors.topMargin: overview.height + Theme.px(20)
-            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: readmePager.top
+            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
             Rectangle { width: parent.width; height: Theme.px(1.5); color: Theme.ink }
             Label {
                 y: Theme.px(16)
@@ -181,42 +179,48 @@ Rectangle {
                 text: view.readmeState === "loading" ? "Loading the README…" : view.readmeState === "failed" ? "The README could not be loaded." : "This mod has no README."
                 size: 17; muted: true
             }
-            Column {
-                y: Theme.px(16)
-                width: parent.width
-                spacing: Theme.px(10)
-                Repeater {
-                    model: view.pages[Math.min(view.readmePage, view.pages.length - 1)] || []
-                    delegate: Item {
-                        width: parent.width
-                        height: block.implicitHeight
-                        Label {
-                            id: block
+            Flickable {
+                id: readmeFlick
+                objectName: "readme-flickable"
+                anchors.fill: parent
+                anchors.topMargin: Theme.px(16)
+                clip: true
+                contentWidth: width
+                contentHeight: readmeBlocks.height
+                boundsBehavior: Flickable.StopAtBounds
+                flickDeceleration: 8000
+                maximumFlickVelocity: 5000
+                pixelAligned: true
+                onMovementEnded: Eink.clear("scroll")
+                onMovementStarted: Keyboard.hide()
+                Column {
+                    id: readmeBlocks
+                    width: readmeFlick.width
+                    spacing: Theme.px(10)
+                    Repeater {
+                        model: view.readme || []
+                        delegate: Item {
                             width: parent.width
-                            text: modelData.kind === "list" ? modelData.items.map(function(i) { return "•  " + i }).join("\n") : modelData.text
-                            size: modelData.kind === "heading" ? (modelData.level <= 1 ? 24 : 20) : 17
-                            bold: modelData.kind === "heading"
-                            color: modelData.kind === "heading" ? Theme.ink : Theme.body
-                            font.family: modelData.kind === "code" ? "monospace" : Qt.application.font.family
-                            lineHeight: 1.3
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: modelData.links.length > 0
-                            onClicked: view.showQr(modelData.links[0].text, modelData.links[0].url)
+                            height: block.implicitHeight
+                            Label {
+                                id: block
+                                width: parent.width
+                                text: modelData.kind === "list" ? modelData.items.map(function(i) { return "•  " + i }).join("\n") : modelData.text
+                                size: modelData.kind === "heading" ? (modelData.level <= 1 ? 24 : 20) : 17
+                                bold: modelData.kind === "heading"
+                                color: modelData.kind === "heading" ? Theme.ink : Theme.body
+                                font.family: modelData.kind === "code" ? "monospace" : Qt.application.font.family
+                                lineHeight: 1.3
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: modelData.links.length > 0
+                                onClicked: view.showQr(modelData.links[0].text, modelData.links[0].url)
+                            }
                         }
                     }
                 }
             }
-        }
-        Pager {
-            id: readmePager
-            visible: view.tab === "overview" && view.pages.length > 1
-            anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter
-            noun: "README page"
-            page: Math.min(view.readmePage, view.pages.length - 1)
-            pages: view.pages.length
-            onMoved: function(p) { view.readmePage = p }
         }
 
         Column {

@@ -87,6 +87,8 @@ The handover asks for AppLoad's PC emulator. I used Qt Quick Test with a mock of
 
 ## Deviations from the mockups
 
+- **The lists and the README scroll** instead of paging, after the first runs on a Paper Pro. Each scroll that stops asks xochitl's GhostBuster (`forceClearNow`) to clear the panel's ghosting (`components/Eink.qml`); page turns and view changes do too. The System view and the time-zone list still page.
+
 - **No Settings button in the header.** The desktop's settings (proxy mode, theme, update checks) are not in v1.
 - **No "Repair Vellum" in System.** Bootstrap and cleanup of Vellum are not v1 methods, and the app runs only when Vellum works.
 - **"Change sleep screen" is "Reset sleep screen".** Setting one needs a picture on the tablet and a way to pick it, which v1 does not have.

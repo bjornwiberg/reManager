@@ -14,6 +14,7 @@ QtObject {
     property var ghostBuster: null
     property bool resolved: false
     property string found: ""
+    property bool reported: false
 
     function resolve() {
         if (resolved)
@@ -65,8 +66,10 @@ QtObject {
     }
 
     // After the new page has been drawn. A new page or view is also where typing ends.
+    // After a scroll, a moment longer, so a few quick swipes end in one clear.
     function clear(reason) {
         Keyboard.hide()
+        pending.interval = reason === "scroll" ? 500 : 60
         pending.restart()
     }
 
@@ -74,13 +77,16 @@ QtObject {
         interval: 60
         onTriggered: {
             eink.resolve()
-            if (eink.ghostBuster && typeof eink.ghostBuster.forceClearNow === "function") {
+            // forceClearNow(key): the key names who asks (xochitl's metadata on OS 3.28). With the GhostBuster there, the black flash
+            // is never used: on the colour panel it leaves colour ghosting of its own.
+            if (eink.ghostBuster) {
                 try {
-                    eink.ghostBuster.forceClearNow()
-                    return
+                    eink.ghostBuster.forceClearNow("remanager")
                 } catch (e) {
-                    console.log("eink: forceClearNow failed: " + e)
+                    if (!eink.reported) console.log("eink: forceClearNow failed: " + e)
+                    eink.reported = true
                 }
+                return
             }
             eink.flashing = true
             flashEnd.restart()

@@ -298,19 +298,26 @@ TestCase {
         compare(findChild(dialog, "dialog-message").text, "Nothing happened for a long time, so reManager stopped waiting.")
     }
 
-    // A page turn clears the panel's ghosting: here, with no xochitl GhostBuster, by a short black flash that ends by itself.
-    function test_pageTurnClearsGhosting() {
+    // The lists scroll; when a scroll stops the panel's ghosting is cleared: here, with no xochitl GhostBuster, by a short black flash.
+    function test_scrollingClearsGhostingWhenItStops() {
         var root = start({})
         findChild(root, "mods-view").mode = "all"
         wait(100)
+        var list = findChild(root, "discover-list")
+        var flick = findChild(list, "mod-list-flickable")
+        verify(flick.contentHeight > flick.height, "the catalog is longer than the screen")
         var flash = findChild(root, "eink-flash")
         tryVerify(function() { return !flash.visible }, 2000)
-        click(findChild(root, "discover-list"), "pager-next")
-        tryVerify(function() { return flash.visible }, 1000, "the flash shows after the page turn")
+        mouseDrag(flick, flick.width / 2, flick.height * 0.8, 0, -flick.height * 0.5)
+        tryVerify(function() { return flick.contentY > 0 && !flick.moving }, 3000, "it scrolled")
+        tryVerify(function() { return flash.visible }, 2000, "the flash shows after the scroll")
         tryVerify(function() { return !flash.visible }, 1000, "and ends")
+        // A new list starts at the top.
+        findChild(root, "mods-view").mode = "starred"
+        wait(50)
+        compare(flick.contentY, 0)
     }
 
-    // The keyboard covers Apply and has no key to close it: Enter, Clear, another view and a tap elsewhere each end typing.
     // A frontend that asks before the backend's own connect has finished gets no device; it asks again once the backend is connected.
     function test_asksForTheDeviceAgainOnceTheBackendIsConnected() {
         fake.install()

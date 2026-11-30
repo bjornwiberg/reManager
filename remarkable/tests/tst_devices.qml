@@ -87,13 +87,10 @@ Item {
             app.toggleInstall(app.packages[5].name)
             wait(600)
             var list = findChild(root, "discover-list")
-            // Three rows a page, except on a screen too short for three at 88 px touch targets (the Move in landscape, 564 at the scale's floor).
+            // Three rows on screen, except on a screen too short for three at 88 px touch targets (the Move in landscape, 564 at the scale's floor).
             var u = Math.max(Math.min(data.width / 810, data.height / 1080), 88 / 52)
             var rows = data.height / u < 600 ? 2 : 3
-            verify(list.perPage >= rows, "only " + list.perPage + " rows a page")
-            var shown = list.current.items, lastRow = findChild(list, "mod-" + shown[shown.length - 1].name)
-            var pagerTop = findChild(list, "pager-previous").mapToItem(null, 0, 0).y
-            verify(lastRow.mapToItem(null, 0, lastRow.height).y <= pagerTop + 1, "the last row runs into the pager")
+            verify(list.visibleRows >= rows, "only " + list.visibleRows + " rows on screen")
             verify(findChild(root, "changes-bar").visible)
             compare(overflowing(root, data.width, ""), [], "items past the right edge")
 

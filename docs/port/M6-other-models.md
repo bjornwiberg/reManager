@@ -22,7 +22,7 @@ Device types are remarkable-go's (`device/device.go`). Screens are from AppLoad'
 AppLoad gives the app the whole screen (`aspectRatio: "auto"`). The frontend scales the mockups' sizes (810 × 1080) by the tighter of width and height, `u = min(width / 810, height / 1080)`, with a floor of `88 / 52`, so touch targets never fall under 88 px:
 
 - On the Paper Pro (u = 2) and the reMarkable 1 and 2 (u = 1.73), the layout is the mockups' at another size.
-- On the Paper Pro Move, the floor applies (u = 1.69). The layout fills a narrower logical width (564 instead of 810), which it can because it is built from anchors, flows and proportional grids. Discover shows two category chips with the rest behind **More**, as in the mockups, so the chips keep to two lines and the list keeps three rows a page.
+- On the Paper Pro Move, the floor applies (u = 1.69). The layout fills a narrower logical width (564 instead of 810), which it can because it is built from anchors, flows and proportional grids. Discover shows two category chips with the rest behind **More**, as in the mockups, so the chips keep to two lines and the list shows three rows at once.
 
 ### Landscape
 
@@ -34,7 +34,7 @@ If the tablet is turned, the window is wider than tall. Scaling by width alone m
 - System shows two columns (attention above the device, maintenance beside them), and on the Move, where that is still too tall, attention and the device side by side with maintenance on a second page;
 - mod details have Back beside the name, the actions beside Overview | Changelog, and the six facts on one line.
 
-The Paper Pro in landscape (logical height 958) keeps the upright layout, wider. The Move in landscape is 564 logical units high, room for two mod rows a page, not three.
+The Paper Pro in landscape (logical height 958) keeps the upright layout, wider. The Move in landscape is 564 logical units high, room for two mod rows on screen at once, not three.
 
 Whether AppLoad turns its window with the tablet has not been checked: the frontend follows whatever size it gets, at start and when it changes.
 
@@ -42,13 +42,12 @@ Whether AppLoad turns its window with the tablet has not been checked: the front
 
 - the device name;
 - Close is at least 88 px high;
-- at least three mod rows a page;
+- at least three mod rows on screen at once;
 - no named item ends past the right edge, in Mods and in System;
-- the last row of a page ends above the pager;
 - the last item of each System block is on screen (on its page when the view pages);
 - in mod details, the project link and the start of the README are on screen.
 
-It passes for all four sizes upright and for the Paper Pro, reMarkable 2 and Move in landscape (two rows a page for the Move). `test_rotation` resizes one window between landscape and upright and checks the layout follows; it caught Sort left past the right edge after turning back, because clearing a QML anchor leaves the item where the anchor put it. `scripts/remarkable/screenshots.sh` renders the Paper Pro, the Move, and the three landscape sizes.
+It passes for all four sizes upright and for the Paper Pro, reMarkable 2 and Move in landscape (two rows on screen for the Move). `test_rotation` resizes one window between landscape and upright and checks the layout follows; it caught Sort left past the right edge after turning back, because clearing a QML anchor leaves the item where the anchor put it. `scripts/remarkable/screenshots.sh` renders the Paper Pro, the Move, and the three landscape sizes.
 
 Two smaller fixes came out of this: the pager's buttons were 48 units (81 px at the floor) and are now 52, and list rows show one line of description so every row has the height the page count assumes (a two-line description on the Move made the third row run into the pager).
 
