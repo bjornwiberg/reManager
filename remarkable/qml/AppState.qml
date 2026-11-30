@@ -23,6 +23,8 @@ QtObject {
     property var installed: ({})
     property var upgrades: ({})
     property var favorites: []
+    // Developers followed ([{name, followedAt, seen}]): their mods first released since appear in "From developers you follow".
+    property var follows: []
     property bool catalogLoading: false
     property bool catalogFailed: false
     // When the catalog was last loaded (Date.now()), for refreshing it after the tablet has slept (wakeCheck).
@@ -88,6 +90,7 @@ QtObject {
         call("OperationsService.PendingOperationPrompt", [], function(p) { if (p) prompt = p })
         loadInstalled()
         call("PackagesService.GetFavorites", [], function(f) { favorites = f || [] })
+        call("PackagesService.GetFollows", [], function(f) { follows = f || [] })
         loadSystem()
     }
 
@@ -235,11 +238,12 @@ QtObject {
     }
 
     // The action a mod row offers for a mod in its current state.
-    function actionFor(name) {
+    // In Discover an installed mod shows Installed, as on the desktop; removing it is the Installed tab's.
+    function actionFor(name, context) {
         if (isStaged("install", name)) return "added"
         if (isStaged("remove", name)) return "removing"
         if (isStaged("upgrade", name)) return "upgrading"
-        if (installed[name] !== undefined) return "remove"
+        if (installed[name] !== undefined) return context === "discover" ? "installed" : "remove"
         if (conflicts[name]) return "conflicts"
         return "add"
     }
@@ -256,6 +260,25 @@ QtObject {
             var next = favorites.filter(function(n) { return n !== name })
             if (starred) next.push(name)
             favorites = next
+        })
+    }
+
+    function isFollowing(dev) { return follows.some(function(f) { return f.name === dev }) }
+    function toggleFollow(dev) {
+        call("PackagesService.ToggleFollow", [dev], function(now) {
+            var rest = follows.filter(function(f) { return f.name !== dev })
+            if (now) rest.push({ name: dev, followedAt: new Date().toISOString(), seen: [] })
+            follows = rest
+        })
+    }
+    // A mod from the follow feed that was acted on drops out of it, as on the desktop.
+    function markSeen(name) {
+        var pkg = packageNamed(name)
+        if (!pkg || !isFollowing(pkg.upstreamAuthor)) return
+        call("PackagesService.SetPackageSeen", [pkg.upstreamAuthor, name, true], function() {
+            follows = follows.map(function(f) {
+                return f.name === pkg.upstreamAuthor && (f.seen || []).indexOf(name) < 0 ? Object.assign({}, f, { seen: (f.seen || []).concat([name]) }) : f
+            })
         })
     }
 

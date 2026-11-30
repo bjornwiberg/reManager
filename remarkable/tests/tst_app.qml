@@ -303,6 +303,7 @@ TestCase {
     function test_scrollingNeverClearsTheWholeScreen() {
         var root = start({})
         findChild(root, "mods-view").mode = "all"
+        findChild(root, "mods-view").viewMode = "list"
         wait(100)
         var flick = findChild(findChild(root, "discover-list"), "mod-list-flickable")
         verify(flick.contentHeight > flick.height, "the catalog is longer than the screen")
@@ -360,6 +361,86 @@ TestCase {
             verify(findChild(details, "details-dependencies").text.indexOf(lt.replace("<", "&lt;")) >= 0, "the constraint " + lt + " is shown")
         }
         verify(findChild(details, "project-qr").visible === !!withConflicts.url, "the project's QR button in the header")
+    }
+
+    // Discover as on the desktop: More's menu holds the other categories and stays highlighted while one is shown, with its name over
+    // the list; Sort is a menu in groups; cards and rows swap.
+    function test_discoverMenusHeadingAndViews() {
+        var root = start({})
+        var mods = findChild(root, "mods-view")
+        wait(100)
+        verify(findChild(root, "discover-overview").visible, "Overview first")
+        var more = findChild(root, "chip-more")
+        verify(more.visible, "more categories than chips")
+        mouseClick(more)
+        var menu = findChild(root, "more-menu")
+        tryVerify(function() { return menu.open }, 1000, "More opens its menu")
+        var hidden = mods.hiddenCats[0]
+        mouseClick(findChild(menu, "menu-" + hidden.slug))
+        verify(!menu.open)
+        compare(mods.mode, "category"); compare(mods.category, hidden.slug)
+        verify(more.chosen, "More is highlighted while one of its categories is shown")
+        compare(findChild(root, "discover-title").text, hidden.label.toUpperCase())
+
+        mouseClick(findChild(root, "sort-button"))
+        var sortMenu = findChild(root, "sort-menu")
+        tryVerify(function() { return sortMenu.open }, 1000)
+        compare(sortMenu.groups.length, 3, "Popular and Downloads, Newest and Updated, A–Z")
+        mouseClick(findChild(sortMenu, "menu-name"))
+        compare(mods.sort, "name")
+        compare(findChild(root, "sort-button").text, "A–Z")
+
+        compare(mods.viewMode, "grid", "cards first, as on the desktop")
+        verify(findChild(root, "discover-list").columns !== undefined, "a card grid")
+        mouseClick(findChild(root, "view-toggle"))
+        compare(mods.viewMode, "list")
+        verify(findChild(root, "discover-list").visibleRows !== undefined, "rows")
+    }
+
+    // The Overview's rows lead to the full lists, and a developer to their mods, with Back to where it came from and Follow there.
+    function test_overviewSeeAllDevelopersAndFollow() {
+        var root = start({ "PackagesService.ToggleFollow": true, "PackagesService.GetFollows": [] })
+        var mods = findChild(root, "mods-view")
+        wait(100)
+        verify(findChild(root, "section-popular").visible)
+        verify(findChild(root, "section-recent").visible)
+        verify(findChild(root, "section-developers").visible)
+        // Scrolled to, as the Overview is longer than this small stage.
+        function tapInOverview(name) {
+            var item = findChild(root, name), ov = findChild(root, "discover-overview")
+            ov.contentY = Math.max(0, Math.min(ov.contentHeight - ov.height, item.mapToItem(ov.contentItem, 0, 0).y - 60))
+            wait(100)
+            mouseClick(item, 2, 2)
+        }
+        tapInOverview("see-all-recent")
+        compare(mods.mode, "all"); compare(mods.sort, "added")
+        verify(findChild(root, "discover-back").visible)
+        mouseClick(findChild(root, "discover-back"))
+        compare(mods.mode, "overview")
+
+        tapInOverview("see-all-developers")
+        compare(mods.devView, "all")
+        var dev = mods.developers[0].name
+        tryVerify(function() { return findChild(root, "developer-" + dev) !== null }, 2000)
+        mouseClick(findChild(root, "developer-" + dev), 10, 10)
+        compare(mods.devView, dev)
+        compare(findChild(root, "discover-title").text, ("Mods by " + dev).toUpperCase())
+        verify(mods.items.every(function(p) { return p.upstreamAuthor === dev }))
+        wait(150)    // the heading's row of buttons lays out a frame later
+        mouseClick(findChild(root, "follow-developer"))
+        tryVerify(function() { return fake.callsTo("PackagesService.ToggleFollow").length === 1 }, 2000)
+        compare(fake.callsTo("PackagesService.ToggleFollow")[0].args, [dev])
+        tryCompare(findChild(root, "follow-developer"), "text", "Following")
+        mouseClick(findChild(root, "discover-back"))
+        compare(mods.devView, "all", "back to All developers")
+    }
+
+    // An installed mod shows Installed in Discover, as on the desktop; it is removed from the Installed tab.
+    function test_installedShowsInstalledInDiscover() {
+        var root = start({})
+        var name = Object.keys(installedFixture).filter(function(n) { return app(root).packageNamed(n) && !app(root).packageNamed(n).hidden })[0]
+        searchFor(root, name)
+        tryVerify(function() { var b = within(root, "discover-list", "installed-" + name); return b !== null && b.visible }, 3000)
     }
 
     // A frontend that asks before the backend's own connect has finished gets no device; it asks again once the backend is connected.

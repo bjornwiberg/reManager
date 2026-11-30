@@ -2,6 +2,8 @@ import QtQuick
 import "../components"
 import "../js/catalog.mjs" as Catalog
 import "../lib/search.mjs" as Search
+import "../lib/format.mjs" as Format
+import "../lib/followFeed.mjs" as FollowFeed
 
 // Mods: search, then Discover (Overview, All, Starred, a category), Installed or Upgrades.
 Item {
@@ -12,16 +14,86 @@ Item {
     property string mode: "overview"     // overview | all | starred | category
     property string category: ""
     property string sort: "popular"
-    property bool sortOpen: false
+    // Cards or rows, as the desktop's toggle; cards first, as there. Kept while the app runs.
+    property string viewMode: "grid"
+    // A developer's mods ("Mods by X"), or "all" for All developers, or "".
+    property string devView: ""
+    // Where Back goes: [{label, mode, category, devView}], as the desktop's returnStack.
+    property var returnStack: []
     signal opened(string name)
 
     readonly property string query: search.text
     readonly property var cats: Catalog.categories(app.packages)
-    // How many categories get a chip of their own; the rest are behind More, as in the mockups. Fewer on a narrow screen, so the chips
-    // keep to two lines and the list keeps its rows; in landscape, as many as fit on one line beside Sort.
-    readonly property int chipCategories: Theme.landscape ? Math.max(0, Math.min(5, Math.floor((chips.width / Theme.u - 470) / 115)))
+    // How many categories get a chip of their own; the rest are in More's menu. Fewer on a narrow screen, so the chips keep to two
+    // lines; in landscape, as many as fit on one line.
+    readonly property int chipCategories: Theme.landscape ? Math.max(0, Math.min(6, Math.floor((width / Theme.u - 470) / 115)))
                                                       : width / Theme.u >= 680 ? 5 : 2
-    property bool moreOpen: false
+    readonly property var hiddenCats: cats.slice(chipCategories)
+    readonly property bool hiddenSelected: mode === "category" && hiddenCats.some(function(c) { return c.slug === view.category })
+
+    // What a filtered view lists (DiscoverView.tsx: sortedPackages, devPackages).
+    readonly property var items: devView !== "" && devView !== "all"
+        ? app.packages.filter(function(p) { return p.upstreamAuthor === view.devView })
+              .sort(function(a, b) { return (b.compatible === a.compatible ? 0 : b.compatible ? 1 : -1) || (b.downloadsAll || 0) - (a.downloadsAll || 0) })
+        : Catalog.select(app.packages, {
+              query: query,
+              category: mode === "category" ? category : "",
+              starred: mode === "starred" && query === "" ? app.favorites : null,
+              sort: sort
+          })
+    readonly property string title: devView === "all" ? "All developers"
+        : devView !== "" ? "Mods by " + devView
+        : query !== "" ? items.length + (items.length === 1 ? " result" : " results")
+        : mode === "all" ? "All mods" : mode === "starred" ? "Starred" : Catalog.categoryLabel(category)
+    readonly property var stats: Search.statsForSort(sort)
+    // A filtered list rather than the Overview. Not the heading's visible, which is false whenever this view is hidden.
+    readonly property bool filtered: query !== "" || mode !== "overview" || devView !== ""
+
+    // Overview (DiscoverView.tsx): the follow feed, popular this month and recently added among mods to discover, and the developers.
+    readonly property var installedMap: new Map(Object.keys(app.installed).map(function(n) { return [n, app.installed[n]] }))
+    readonly property var userFacing: app.packages.filter(function(p) {
+        return p.compatible && !p.isFramework && p.status !== "unmaintained" && p.status !== "deprecated" && app.installed[p.name] === undefined
+    })
+    readonly property var popular: userFacing.slice().sort(function(a, b) { return (b.downloads30d || 0) - (a.downloads30d || 0) }).slice(0, 8)
+    readonly property var recentlyAdded: userFacing.slice().sort(function(a, b) { return (b.firstReleased || "").localeCompare(a.firstReleased || "") }).slice(0, 8)
+    readonly property var feed: FollowFeed.followFeedPackages(app.packages.filter(function(p) { return !p.hidden }), app.follows, installedMap, false)
+    readonly property var developers: {
+        var map = {}
+        app.packages.forEach(function(p) {
+            var d = p.upstreamAuthor || "unknown"
+            if (!map[d]) map[d] = { name: d, pkgs: 0, dl: 0, latest: "" }
+            map[d].pkgs++
+            map[d].dl += p.downloadsAll || 0
+            if ((p.firstReleased || "") > map[d].latest) map[d].latest = p.firstReleased || ""
+        })
+        return Object.keys(map).map(function(k) { return map[k] }).sort(function(a, b) { return b.dl - a.dl || b.pkgs - a.pkgs })
+    }
+
+    function select(newMode, newCategory) {
+        returnStack = []
+        devView = ""
+        mode = newMode
+        category = newCategory || ""
+    }
+    function navigateTo(opts) {
+        returnStack = returnStack.concat([{ label: mode === "overview" && devView === "" ? "Overview" : title, mode: mode, category: category, devView: devView }])
+        devView = opts.devView || ""
+        if (opts.mode) mode = opts.mode
+        if (opts.sort) sort = opts.sort
+    }
+    function back() {
+        var target = returnStack[returnStack.length - 1]
+        if (!target) return
+        returnStack = returnStack.slice(0, -1)
+        mode = target.mode; category = target.category; devView = target.devView
+    }
+    function seconds(iso) { return iso ? Date.parse(iso) / 1000 : 0 }
+    function downloadsText(p, field) { return Format.formatCount(p[field] || 0) + (field === "downloads30d" ? "/mo" : "") }
+    function ageText(p, field) { return Format.relativeTime(field === "firstReleased" ? seconds(p.firstReleased) : Catalog.releasedSeconds(p)) }
+    function cardCategory(p) {
+        if (mode === "category" && (p.categories || []).indexOf(category) >= 0) return Catalog.categoryLabel(category)
+        return (p.categories || []).length ? Catalog.categoryLabel(p.categories[0]) : ""
+    }
 
     // Search, then the tabs under it; in landscape, the tabs and then search on one line.
     Item {
@@ -48,7 +120,7 @@ Item {
             width: Theme.landscape ? implicitWidth : parent.width
             current: view.tab
             options: [
-                { key: "discover", label: "Discover" },
+                { key: "discover", label: "Discover", count: view.feed.length > 0 ? view.feed.length : undefined },
                 { key: "installed", label: "Installed", count: view.app.installedCount },
                 { key: "upgrades", label: "Upgrades", count: view.app.upgradeCount }
             ]
@@ -61,87 +133,157 @@ Item {
         anchors.top: top.bottom; anchors.topMargin: Theme.px(Theme.landscape ? 12 : 18)
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
 
-        // Discover.
+        // Discover (the desktop's DiscoverView): chips, then the Overview, or a heading over a filtered list, cards or rows.
         Item {
+            id: discover
             anchors.fill: parent
             visible: view.tab === "discover"
             Flow {
                 id: chips
-                width: sortRow.visible && Theme.landscape ? parent.width - sortRow.width - Theme.px(12) : parent.width
+                width: parent.width
                 spacing: Theme.px(10)
                 visible: view.query === ""
-                Chip { objectName: "chip-overview"; text: "Overview"; chosen: view.mode === "overview"; onClicked: view.mode = "overview" }
-                Chip { objectName: "chip-all"; text: "All"; count: Catalog.listed(view.app.packages).length; chosen: view.mode === "all"; onClicked: view.mode = "all" }
-                Chip { objectName: "chip-starred"; text: "Starred"; count: view.app.favorites.length; chosen: view.mode === "starred"; onClicked: view.mode = "starred" }
+                Chip { objectName: "chip-overview"; text: "Overview"; chosen: view.mode === "overview" && view.devView === ""; onClicked: view.select("overview") }
+                Chip { objectName: "chip-all"; text: "All"; count: Catalog.listed(view.app.packages).length; chosen: view.mode === "all" && view.devView === ""; onClicked: view.select("all") }
+                Chip { objectName: "chip-starred"; text: "Starred"; count: view.app.favorites.length; chosen: view.mode === "starred" && view.devView === ""; onClicked: view.select("starred") }
                 Repeater {
-                    model: view.moreOpen ? view.cats : view.cats.slice(0, view.chipCategories)
+                    model: view.cats.slice(0, view.chipCategories)
                     delegate: Chip {
                         objectName: "chip-" + modelData.slug
                         text: modelData.label; count: modelData.count
-                        chosen: view.mode === "category" && view.category === modelData.slug
-                        onClicked: { view.mode = "category"; view.category = modelData.slug; view.moreOpen = false }
+                        chosen: view.mode === "category" && view.category === modelData.slug && view.devView === ""
+                        onClicked: view.select("category", modelData.slug)
                     }
                 }
                 Chip {
+                    id: moreChip
                     objectName: "chip-more"
-                    visible: view.cats.length > view.chipCategories
-                    text: view.moreOpen ? "Less" : "More"
-                    menu: !view.moreOpen
-                    onClicked: view.moreOpen = !view.moreOpen
+                    visible: view.hiddenCats.length > 0
+                    text: "More"; menu: true
+                    // Highlighted while one of its categories is shown, as on the desktop.
+                    chosen: view.hiddenSelected && view.devView === ""
+                    onClicked: moreMenu.show(moreChip)
                 }
             }
-            Row {
-                id: sortRow
-                anchors.top: chips.visible && !Theme.landscape ? chips.bottom : parent.top
-                anchors.topMargin: chips.visible && !Theme.landscape ? Theme.px(14) : 0
-                x: Theme.landscape ? parent.width - width : 0     // not an anchor: clearing one leaves the item where it was
-                visible: view.query === "" && view.mode !== "overview"
-                spacing: Theme.px(12)
-                Button {
-                    objectName: "sort-button"
-                    text: "Sort: " + Search.SORT_LABELS[view.sort]
-                    icon: "down"
-                    onClicked: view.sortOpen = !view.sortOpen
-                }
-            }
-            Flow {
-                id: sortMenu
-                visible: view.sortOpen
-                z: 5
-                anchors.top: sortRow.bottom; anchors.topMargin: Theme.px(8)
+
+            // Back to where a See all or a developer came from; the title; Follow for a developer, or the sort and the view toggle.
+            Item {
+                id: heading
+                visible: view.filtered
+                anchors.top: chips.visible ? chips.bottom : parent.top; anchors.topMargin: chips.visible ? Theme.px(14) : 0
                 width: parent.width
-                spacing: Theme.px(8)
-                Repeater {
-                    model: ["popular", "downloads", "added", "recent", "name"]
-                    delegate: Chip {
-                        objectName: "sort-" + modelData
-                        text: Search.SORT_LABELS[modelData]; chosen: view.sort === modelData
-                        onClicked: { view.sort = modelData; view.sortOpen = false }
+                height: view.filtered ? backLink.height + headingRow.height : 0
+                Item {
+                    id: backLink
+                    objectName: "discover-back"
+                    visible: view.returnStack.length > 0
+                    width: backRow.width; height: visible ? Theme.px(Theme.touch) : 0
+                    Row {
+                        id: backRow
+                        spacing: Theme.px(6)
+                        anchors.verticalCenter: parent.verticalCenter
+                        Icon { name: "back"; size: 18; color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
+                        Label { text: view.returnStack.length ? view.returnStack[view.returnStack.length - 1].label : ""; size: 16; muted: true }
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: view.back() }
+                }
+                Item {
+                    id: headingRow
+                    anchors.top: backLink.bottom
+                    width: parent.width; height: Theme.px(56)
+                    Label {
+                        objectName: "discover-title"
+                        text: view.title.toUpperCase(); size: 16; bold: true; font.letterSpacing: Theme.px(1.4)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - controls.width - Theme.px(12); elide: Text.ElideRight; wrapMode: Text.NoWrap
+                    }
+                    Row {
+                        id: controls
+                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.px(10)
+                        Button {
+                            objectName: "follow-developer"
+                            visible: view.devView !== "" && view.devView !== "all"
+                            text: view.app.isFollowing(view.devView) ? "Following" : "Follow"
+                            primary: view.app.isFollowing(view.devView)
+                            onClicked: view.app.toggleFollow(view.devView)
+                        }
+                        Button {
+                            id: sortButton
+                            objectName: "sort-button"
+                            visible: view.devView === "" && view.query === ""
+                            text: Search.SORT_LABELS[view.sort]; icon: "down"
+                            onClicked: sortMenu.show(sortButton)
+                        }
+                        IconButton {
+                            objectName: "view-toggle"
+                            visible: view.devView !== "all"
+                            icon: view.viewMode === "grid" ? "list" : "grid"
+                            name: view.viewMode === "grid" ? "Switch to list view" : "Switch to card view"
+                            onClicked: view.viewMode = view.viewMode === "grid" ? "list" : "grid"
+                        }
                     }
                 }
             }
-            // Overview: Popular, New, Updated.
-            Column {
-                id: overview
-                visible: view.query === "" && view.mode === "overview"
-                anchors.top: chips.bottom; anchors.topMargin: Theme.px(18)
-                width: parent.width
-                spacing: Theme.px(14)
-                Repeater {
-                    // As many rows per section as fit, three sections with a heading each.
-                    model: Catalog.overview(view.app.packages, Math.max(1, Math.floor((body.height - chips.height - Theme.px(3 * 40 + 18)) / (3 * Theme.px(96)))))
-                    delegate: Column {
-                        width: overview.width
-                        spacing: Theme.px(6)
-                        Label { text: modelData.title.toUpperCase(); size: 16; bold: true; font.letterSpacing: Theme.px(1.4) }
+
+            Loader {
+                id: listing
+                visible: view.filtered
+                active: view.filtered
+                anchors.top: heading.bottom; anchors.topMargin: Theme.px(8)
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                sourceComponent: view.devView === "all" ? developerGrid : view.viewMode === "grid" ? cardGrid : rowList
+            }
+            Component {
+                id: rowList
+                PagedMods {
+                    objectName: "discover-list"
+                    app: view.app
+                    context: "discover"
+                    items: view.items
+                    emptyText: view.query !== "" ? "No mods match “" + view.query + "”."
+                             : view.mode === "starred" ? "Tap the star on any mod to keep it here, installed or not. Stars are saved on the tablet and stay after the app is closed."
+                             : view.app.catalogLoading ? "Loading the catalog…" : "No mods here."
+                    onOpened: function(name) { view.opened(name) }
+                }
+            }
+            Component {
+                id: cardGrid
+                Flickable {
+                    id: gridFlick
+                    objectName: "discover-list"
+                    readonly property int columns: width / Theme.u >= 600 ? 2 : 1
+                    readonly property var items: view.items
+                    onItemsChanged: contentY = 0
+                    clip: true
+                    contentWidth: width; contentHeight: grid.height + Theme.px(12)
+                    boundsBehavior: Flickable.StopAtBounds; flickDeceleration: 8000; maximumFlickVelocity: 5000; pixelAligned: true
+                    onMovementStarted: Keyboard.hide()
+                    onMovementEnded: Eink.clear("scroll")
+                    Label {
+                        visible: gridFlick.items.length === 0
+                        objectName: "empty-text"
+                        text: view.mode === "starred" ? "Tap the star on any mod to keep it here, installed or not. Stars are saved on the tablet and stay after the app is closed." : "No mods here."
+                        size: 17; muted: true; width: parent.width; y: Theme.px(24)
+                    }
+                    Grid {
+                        id: grid
+                        width: gridFlick.width
+                        columns: gridFlick.columns
+                        spacing: Theme.px(14)
                         Repeater {
-                            model: modelData.items
-                            delegate: ModRow {
-                                width: overview.width
+                            model: gridFlick.items
+                            delegate: ModCard {
+                                width: (grid.width - grid.spacing * (grid.columns - 1)) / grid.columns
+                                height: implicitHeight
                                 name: modelData.name
+                                category: view.cardCategory(modelData)
                                 description: modelData.description || ""
+                                author: modelData.upstreamAuthor || ""
+                                downloads: view.downloadsText(modelData, view.stats.dlField)
+                                age: view.ageText(modelData, view.stats.timeField)
                                 starred: view.app.isFavorite(modelData.name)
-                                action: view.app.actionFor(modelData.name)
+                                action: view.app.actionFor(modelData.name, "discover")
                                 onOpened: view.opened(modelData.name)
                                 onStarToggled: view.app.toggleFavorite(modelData.name)
                                 onActionClicked: view.app.act(modelData.name)
@@ -150,23 +292,160 @@ Item {
                     }
                 }
             }
-            PagedMods {
-                objectName: "discover-list"
-                visible: view.query !== "" || view.mode !== "overview"
-                anchors.top: sortRow.visible && !(Theme.landscape && chips.visible && chips.height >= sortRow.height) ? sortRow.bottom : (chips.visible ? chips.bottom : parent.top)
-                anchors.topMargin: Theme.px(Theme.landscape ? 8 : 14)
+            Component {
+                id: developerGrid
+                Flickable {
+                    objectName: "developer-list"
+                    clip: true
+                    contentWidth: width; contentHeight: devGrid.height + Theme.px(12)
+                    boundsBehavior: Flickable.StopAtBounds; flickDeceleration: 8000; maximumFlickVelocity: 5000; pixelAligned: true
+                    onMovementEnded: Eink.clear("scroll")
+                    Grid {
+                        id: devGrid
+                        width: parent.width
+                        columns: width / Theme.u >= 600 ? 2 : 1
+                        spacing: Theme.px(14)
+                        Repeater {
+                            model: view.developers
+                            delegate: DeveloperCard {
+                                wide: true
+                                width: (devGrid.width - devGrid.spacing * (devGrid.columns - 1)) / devGrid.columns
+                                height: implicitHeight
+                                name: modelData.name; mods: modelData.pkgs; downloads: Format.formatCount(modelData.dl)
+                                following: view.app.isFollowing(modelData.name)
+                                onOpened: view.navigateTo({ devView: modelData.name })
+                                onFollowToggled: view.app.toggleFollow(modelData.name)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Overview: rows that scroll sideways, each with See all.
+            Flickable {
+                id: overview
+                objectName: "discover-overview"
+                visible: !view.filtered
+                anchors.top: chips.bottom; anchors.topMargin: Theme.px(18)
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                app: view.app
-                items: Catalog.select(view.app.packages, {
-                    query: view.query,
-                    category: view.mode === "category" ? view.category : "",
-                    starred: view.mode === "starred" && view.query === "" ? view.app.favorites : null,
-                    sort: view.sort
-                })
-                emptyText: view.query !== "" ? "No mods match “" + view.query + "”."
-                         : view.mode === "starred" ? "Tap the star on any mod to keep it here, installed or not. Stars are saved on the tablet and stay after the app is closed."
-                         : view.app.catalogLoading ? "Loading the catalog…" : "No mods here."
-                onOpened: function(name) { view.opened(name) }
+                clip: true
+                contentWidth: width; contentHeight: sections.height + Theme.px(12)
+                boundsBehavior: Flickable.StopAtBounds; flickDeceleration: 8000; maximumFlickVelocity: 5000; pixelAligned: true
+                onMovementStarted: Keyboard.hide()
+                onMovementEnded: Eink.clear("scroll")
+                Column {
+                    id: sections
+                    width: overview.width
+                    spacing: Theme.px(26)
+                    Repeater {
+                        model: [
+                            { key: "feed", title: "From developers you follow", items: view.feed, dl: "downloadsAll", time: "firstReleased", seeAll: { devView: "all" } },
+                            { key: "popular", title: "Popular this month", items: view.popular, dl: "downloads30d", time: "released", seeAll: { mode: "all", sort: "popular" } },
+                            { key: "recent", title: "Recently added", items: view.recentlyAdded, dl: "downloadsAll", time: "firstReleased", seeAll: { mode: "all", sort: "added" } }
+                        ]
+                        delegate: Column {
+                            objectName: "section-" + modelData.key
+                            visible: modelData.items.length > 0
+                            width: sections.width
+                            spacing: Theme.px(10)
+                            property var section: modelData
+                            Item {
+                                width: parent.width; height: Theme.px(Theme.touch)
+                                Label { text: section.title.toUpperCase(); size: 16; bold: true; font.letterSpacing: Theme.px(1.4); anchors.verticalCenter: parent.verticalCenter }
+                                Label {
+                                    objectName: "see-all-" + section.key
+                                    text: "See all"; size: 16; muted: true
+                                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                    MouseArea { anchors.fill: parent; anchors.margins: -Theme.px(14); onClicked: view.navigateTo(section.seeAll) }
+                                }
+                            }
+                            Flickable {
+                                width: parent.width; height: Theme.px(206)
+                                clip: true
+                                flickableDirection: Flickable.HorizontalFlick
+                                contentWidth: cardRow.width; contentHeight: height
+                                boundsBehavior: Flickable.StopAtBounds; flickDeceleration: 8000; maximumFlickVelocity: 5000; pixelAligned: true
+                                onMovementEnded: Eink.clear("scroll")
+                                Row {
+                                    id: cardRow
+                                    spacing: Theme.px(14)
+                                    Repeater {
+                                        model: section.items
+                                        delegate: ModCard {
+                                            width: Theme.px(330); height: Theme.px(206)
+                                            name: modelData.name
+                                            category: (modelData.categories || []).length ? Catalog.categoryLabel(modelData.categories[0]) : ""
+                                            description: modelData.description || ""
+                                            author: modelData.upstreamAuthor || ""
+                                            downloads: view.downloadsText(modelData, section.dl)
+                                            age: view.ageText(modelData, section.time)
+                                            starred: view.app.isFavorite(modelData.name)
+                                            action: view.app.actionFor(modelData.name, "discover")
+                                            onOpened: view.opened(modelData.name)
+                                            onStarToggled: { if (section.key === "feed") view.app.markSeen(modelData.name); view.app.toggleFavorite(modelData.name) }
+                                            onActionClicked: { if (section.key === "feed") view.app.markSeen(modelData.name); view.app.act(modelData.name) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Developers, when nobody followed has anything new (as on the desktop).
+                    Column {
+                        objectName: "section-developers"
+                        visible: view.feed.length === 0 && view.developers.length > 0
+                        width: sections.width
+                        spacing: Theme.px(10)
+                        Item {
+                            width: parent.width; height: Theme.px(Theme.touch)
+                            Label { text: "DEVELOPERS"; size: 16; bold: true; font.letterSpacing: Theme.px(1.4); anchors.verticalCenter: parent.verticalCenter }
+                            Label {
+                                objectName: "see-all-developers"
+                                text: "See all"; size: 16; muted: true
+                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                MouseArea { anchors.fill: parent; anchors.margins: -Theme.px(14); onClicked: view.navigateTo({ devView: "all" }) }
+                            }
+                        }
+                        Flickable {
+                            width: parent.width; height: Theme.px(168)
+                            clip: true
+                            flickableDirection: Flickable.HorizontalFlick
+                            contentWidth: devRow.width; contentHeight: height
+                            boundsBehavior: Flickable.StopAtBounds; flickDeceleration: 8000; maximumFlickVelocity: 5000; pixelAligned: true
+                            onMovementEnded: Eink.clear("scroll")
+                            Row {
+                                id: devRow
+                                spacing: Theme.px(14)
+                                Repeater {
+                                    model: (view.app.follows.length > 0 ? view.developers.slice().sort(function(a, b) { return b.latest.localeCompare(a.latest) }) : view.developers).slice(0, 8)
+                                    delegate: DeveloperCard {
+                                        width: Theme.px(230); height: Theme.px(168)
+                                        name: modelData.name; mods: modelData.pkgs; downloads: Format.formatCount(modelData.dl)
+                                        following: view.app.isFollowing(modelData.name)
+                                        onOpened: view.navigateTo({ devView: modelData.name })
+                                        onFollowToggled: view.app.toggleFollow(modelData.name)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Menu {
+                id: sortMenu
+                objectName: "sort-menu"
+                alignRight: true
+                groups: Search.SORT_GROUPS.map(function(g) { return g.map(function(k) { return { key: k, label: Search.SORT_LABELS[k] } }) })
+                current: view.sort
+                onPicked: function(key) { view.sort = key }
+            }
+            Menu {
+                id: moreMenu
+                objectName: "more-menu"
+                groups: [view.hiddenCats.map(function(c) { return { key: c.slug, label: c.label, count: c.count } })]
+                current: view.mode === "category" ? view.category : ""
+                onPicked: function(key) { view.select("category", key) }
             }
         }
 

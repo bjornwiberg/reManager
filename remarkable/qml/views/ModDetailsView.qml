@@ -101,7 +101,7 @@ Rectangle {
             id: qrButton
             objectName: "project-qr"
             anchors.verticalCenter: parent.verticalCenter
-            text: "QR"; icon: "qr"; textSize: 15
+            text: "QR"; icon: "qr"     // the same size as Back, on the same line
             onClicked: view.showQr(view.name, view.pkg.url)
         }
     }

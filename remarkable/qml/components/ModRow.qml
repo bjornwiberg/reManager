@@ -8,8 +8,7 @@ Item {
     property string description: ""
     property string meta: ""
     property bool starred: false
-    // What the action button does: "add", "added" (staged, tap to take out), "remove", "removing" (staged), "upgrade", "upgrading", "none";
-    // "conflicts" shows that the mod cannot be added, with nothing to tap (its details say what it conflicts with).
+    // What the action button does: see ModActions.
     property string action: "add"
     property string version: ""
     signal opened()
@@ -40,41 +39,12 @@ Item {
     }
     MouseArea { anchors.fill: texts; onClicked: row.opened() }
 
-    Row {
+    ModActions {
         id: buttons
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.px(10)
-        IconButton {
-            objectName: "star-" + row.name
-            icon: "star"; filledIcon: row.starred; borderless: true
-            name: (row.starred ? "Unstar " : "Star ") + row.name
-            onClicked: row.starToggled()
-        }
-        IconButton {
-            objectName: "action-" + row.name
-            visible: row.action !== "none" && (row.action === "add" || row.action === "remove")
-            icon: row.action === "add" ? "plus" : "trash"
-            name: (row.action === "add" ? "Stage install of " : "Stage removal of ") + row.name
-            onClicked: row.actionClicked()
-        }
-        Rectangle {
-            objectName: "conflicts-" + row.name
-            visible: row.action === "conflicts"
-            width: conflictsLabel.implicitWidth + Theme.px(28)
-            height: Theme.px(40)
-            radius: Theme.px(8)
-            border.color: Theme.rule; border.width: Theme.px(1.5)
-            anchors.verticalCenter: parent.verticalCenter
-            Label { id: conflictsLabel; anchors.centerIn: parent; text: "Conflicts"; size: 15; color: Theme.body }
-        }
-        Button {
-            objectName: "staged-" + row.name
-            visible: row.action === "added" || row.action === "removing" || row.action === "upgrading" || row.action === "upgrade"
-            text: row.action === "added" ? "Added" : row.action === "removing" ? "Removing" : row.action === "upgrading" ? "Upgrading" : "Upgrade"
-            icon: row.action === "upgrade" ? "" : "check"
-            emphasized: row.action === "upgrade"
-            onClicked: row.actionClicked()
-        }
+        name: row.name; action: row.action; starred: row.starred
+        onStarToggled: row.starToggled()
+        onActionClicked: row.actionClicked()
     }
 }

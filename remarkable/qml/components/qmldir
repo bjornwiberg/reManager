@@ -14,3 +14,7 @@ SearchField 1.0 SearchField.qml
 Dialog 1.0 Dialog.qml
 Label 1.0 Label.qml
 QrCode 1.0 QrCode.qml
+ModActions 1.0 ModActions.qml
+ModCard 1.0 ModCard.qml
+DeveloperCard 1.0 DeveloperCard.qml
+Menu 1.0 Menu.qml

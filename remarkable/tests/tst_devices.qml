@@ -86,6 +86,12 @@ Item {
             findChild(root, "mods-view").mode = "all"
             app.toggleInstall(app.packages[5].name)
             wait(600)
+            // Cards (the default): a whole row of them fits; then rows, as many as the screen allows.
+            var cards = findChild(root, "discover-list")
+            var firstCard = findChild(cards, "mod-" + app.packages.filter(function(p) { return !p.hidden })[0].name)
+            verify(firstCard && firstCard.height <= cards.height, "a card fits on screen")
+            findChild(root, "mods-view").viewMode = "list"
+            wait(200)
             var list = findChild(root, "discover-list")
             // Three rows on screen, except on a screen too short for three at 88 px touch targets (the Move in landscape, 564 at the scale's floor).
             var u = Math.max(Math.min(data.width / 810, data.height / 1080), 88 / 52)

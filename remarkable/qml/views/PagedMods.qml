@@ -10,6 +10,8 @@ Item {
     property var app
     property var items: []
     property string emptyText: ""
+    // "discover" shows an installed mod as Installed rather than offering its removal.
+    property string context: ""
     signal opened(string name)
 
     readonly property real rowHeight: Theme.px(Theme.landscape ? 80 : 102)    // ModRow's height; in landscape it has one line less
@@ -46,7 +48,7 @@ Item {
                     description: modelData.description || ""
                     meta: Format.formatCount(modelData.downloadsAll || 0) + " downloads · " + Format.relativeTime(Catalog.releasedSeconds(modelData))
                     starred: list.app.isFavorite(modelData.name)
-                    action: list.app.actionFor(modelData.name)
+                    action: list.app.actionFor(modelData.name, list.context)
                     onOpened: list.opened(modelData.name)
                     onStarToggled: list.app.toggleFavorite(modelData.name)
                     onActionClicked: list.app.act(modelData.name)
