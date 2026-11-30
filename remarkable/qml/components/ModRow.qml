@@ -21,10 +21,19 @@ Item {
 
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(1); color: Theme.rule }
 
+    // A staged change is framed (the desktop colours it green; e-ink has the border), its content set in from the frame.
+    readonly property real inset: buttons.staged ? Theme.px(16) : 0
+    Rectangle {
+        objectName: "staged-frame"
+        visible: buttons.staged
+        anchors.fill: parent; anchors.topMargin: Theme.px(4); anchors.bottomMargin: Theme.px(4)
+        radius: Theme.px(10); color: "transparent"
+        border.color: Theme.ink; border.width: Theme.px(2.5)
+    }
     Column {
         id: texts
         opacity: row.action === "incompatible" ? 0.55 : 1
-        anchors.left: parent.left
+        anchors.left: parent.left; anchors.leftMargin: row.inset
         anchors.right: buttons.left
         anchors.rightMargin: Theme.px(14)
         anchors.verticalCenter: parent.verticalCenter
@@ -43,7 +52,7 @@ Item {
 
     ModActions {
         id: buttons
-        anchors.right: parent.right
+        anchors.right: parent.right; anchors.rightMargin: row.inset ? Theme.px(10) : 0
         anchors.verticalCenter: parent.verticalCenter
         name: row.name; action: row.action; starred: row.starred; reason: row.reason
         onStarToggled: row.starToggled()

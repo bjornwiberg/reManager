@@ -25,6 +25,14 @@ Rectangle {
     color: Theme.paper
 
     MouseArea { anchors.fill: parent; onClicked: card.opened() }
+    // A staged change is framed twice (the desktop colours it green; e-ink has the border).
+    Rectangle {
+        objectName: "staged-frame"
+        visible: actions.staged
+        anchors.fill: parent; anchors.margins: Theme.px(5)
+        radius: Theme.px(8); color: "transparent"
+        border.color: Theme.ink; border.width: Theme.px(2.5)
+    }
     // A mod that does not suit the tablet is dimmed, its reason beside the star.
     Item {
         anchors.fill: parent

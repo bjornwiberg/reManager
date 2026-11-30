@@ -1,6 +1,7 @@
 import QtQuick
 
-// The Changes bar at the bottom of every Mods view: how many changes are staged and what they are, Review and Apply.
+// The Changes bar at the bottom of every Mods view: how many changes are staged and what they are, Show (the list, to review) and
+// Apply (straight away), as the desktop's bar shows.
 Rectangle {
     id: bar
     property int count: 0
@@ -37,7 +38,7 @@ Rectangle {
         anchors.right: parent.right; anchors.rightMargin: Theme.px(Theme.gutter)
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.px(14)
-        Button { objectName: "changes-review"; text: "Review"; minHeight: 56; textSize: 18; onClicked: bar.review() }
+        Button { objectName: "changes-review"; text: "Show"; minHeight: 56; textSize: 18; onClicked: bar.review() }
         Button { objectName: "changes-apply"; text: "Apply"; primary: true; minHeight: 56; textSize: 18; enabled: bar.canApply; onClicked: bar.apply() }
     }
 }

@@ -2,7 +2,7 @@ import QtQuick
 import "../components"
 import "../js/plan.mjs" as Plan
 
-// Review the staged changes: what was asked for (Take out), what Vellum adds, questions to answer and conflicts, then Apply.
+// Review the staged changes: what was asked for (each framed, ✕ to take it out), what Vellum adds, questions and conflicts, then Apply.
 Rectangle {
     id: view
     property var app
@@ -42,15 +42,16 @@ Rectangle {
                 Label { text: modelData.title.toUpperCase(); size: 16; bold: true; font.letterSpacing: Theme.px(1.4) }
                 Repeater {
                     model: modelData.names
-                    delegate: Item {
+                    delegate: Rectangle {
                         objectName: "requested-" + modelData
-                        width: content.width; height: Theme.px(68)
-                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(1); color: Theme.rule }
-                        Label { text: modelData; size: 20; bold: true; anchors.verticalCenter: parent.verticalCenter }
-                        Button {
+                        width: content.width; height: Theme.px(80)
+                        radius: Theme.px(12); color: Theme.paper
+                        border.color: Theme.ink; border.width: Theme.px(2.5)
+                        Label { text: modelData; size: 20; bold: true; anchors.left: parent.left; anchors.leftMargin: Theme.px(20); anchors.verticalCenter: parent.verticalCenter }
+                        IconButton {
                             objectName: "take-out-" + modelData
-                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                            text: "Take out"
+                            anchors.right: parent.right; anchors.rightMargin: Theme.px(12); anchors.verticalCenter: parent.verticalCenter
+                            icon: "close"; name: "Take " + modelData + " out of the changes"
                             enabled: !view.app.applying
                             onClicked: view.app.takeOut(modelData)
                         }
@@ -138,7 +139,7 @@ Rectangle {
         anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.px(24)
         anchors.right: parent.right; anchors.rightMargin: Theme.px(Theme.gutter)
         spacing: Theme.px(14)
-        Button { objectName: "clear-all"; text: "Clear all"; minHeight: 56; textSize: 18; enabled: !view.app.applying
+        Button { objectName: "clear-all"; text: "Clear all"; minHeight: 56; textSize: 18; enabled: !view.app.applying && view.app.planCount > 0
             onClicked: { view.app.clearPlan(); view.back() } }
         Button { objectName: "review-apply"; text: "Apply"; primary: true; minHeight: 56; textSize: 18; enabled: view.app.canApply
             onClicked: { view.app.apply(); view.applied() } }

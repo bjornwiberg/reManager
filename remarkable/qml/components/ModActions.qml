@@ -1,7 +1,8 @@
 import QtQuick
 
-// A mod's star and its action, the same in a row and on a card. action: "add", "added" (staged, tap to take out), "remove",
-// "removing" (staged), "upgrade", "upgrading", "none"; "installed" (Discover, as the desktop shows an installed mod there),
+// A mod's star and its action, the same in a row and on a card. action: "add", "added" (staged), "remove", "removing" (staged),
+// "upgrade", "upgrading" (staged), "none". A staged change shows ✕ to take it out again ("Don't install"…), as on the desktop, where
+// "Added" did not say whether the mod was installed or only on the list; the card or row around it is framed (staged). "installed" (Discover, as the desktop shows an installed mod there),
 // "conflicts" and "incompatible" are labels with nothing to tap (the mod's details say more).
 Row {
     id: actions
@@ -10,6 +11,7 @@ Row {
     property bool starred: false
     // For "incompatible": why, as the desktop labels it ("Other models", "Needs OS 3.26 – 3.27").
     property string reason: ""
+    readonly property bool staged: action === "added" || action === "removing" || action === "upgrading"
     signal starToggled()
     signal actionClicked()
     spacing: Theme.px(10)
@@ -37,12 +39,17 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         Label { id: badgeLabel; anchors.centerIn: parent; text: actions.action === "installed" ? "Installed" : actions.action === "incompatible" ? (actions.reason || "Incompatible") : "Conflicts"; size: 15; color: Theme.body }
     }
-    Button {
+    IconButton {
         objectName: "staged-" + actions.name
-        visible: actions.action === "added" || actions.action === "removing" || actions.action === "upgrading" || actions.action === "upgrade"
-        text: actions.action === "added" ? "Added" : actions.action === "removing" ? "Removing" : actions.action === "upgrading" ? "Upgrading" : "Upgrade"
-        icon: actions.action === "upgrade" ? "" : "check"
-        emphasized: actions.action === "upgrade"
+        visible: actions.staged
+        icon: "close"
+        name: (actions.action === "added" ? "Don't install " : actions.action === "removing" ? "Don't remove " : "Don't upgrade ") + actions.name
+        onClicked: actions.actionClicked()
+    }
+    Button {
+        objectName: "upgrade-action-" + actions.name
+        visible: actions.action === "upgrade"
+        text: "Upgrade"; emphasized: true
         onClicked: actions.actionClicked()
     }
 }

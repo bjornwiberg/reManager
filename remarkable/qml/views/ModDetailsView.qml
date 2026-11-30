@@ -166,9 +166,10 @@ Rectangle {
                 objectName: "details-action"
                 width: (parent.width - star.width - (donate.visible ? donate.width + parent.spacing : 0) - parent.spacing)
                 minHeight: 58; textSize: 18; emphasized: true
-                text: view.action === "add" || view.action === "conflicts" || view.action === "incompatible" ? "Add" : view.action === "added" ? "Added" : view.action === "remove" ? "Remove"
-                    : view.action === "removing" ? "Removing" : "Upgrading"
-                icon: view.action === "add" || view.action === "conflicts" || view.action === "incompatible" ? "plus" : view.action === "remove" ? "trash" : "check"
+                // A staged change says what tapping does (take it out), as "Added" did not say whether the mod was installed.
+                text: view.action === "add" || view.action === "conflicts" || view.action === "incompatible" ? "Add" : view.action === "added" ? "Don't install" : view.action === "remove" ? "Remove"
+                    : view.action === "removing" ? "Don't remove" : "Don't upgrade"
+                icon: view.action === "add" || view.action === "conflicts" || view.action === "incompatible" ? "plus" : view.action === "remove" ? "trash" : "close"
                 enabled: view.action !== "conflicts" && view.action !== "incompatible"
                 onClicked: view.app.act(view.name)
             }

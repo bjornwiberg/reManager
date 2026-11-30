@@ -553,6 +553,26 @@ TestCase {
         tryVerify(function() { var b = within(root, "discover-list", "installed-" + name); return b !== null && b.visible }, 3000)
     }
 
+    // A staged install shows ✕ ("Don't install") and a framed card, as the desktop's green one; the bar says Show; the review lists it
+    // framed with ✕, and Clear all is off once nothing is staged.
+    function test_stagedChangesLookAndClear() {
+        var name = notInstalledFromFixture()
+        var root = start(plainSim(name))
+        searchFor(root, name)
+        clickIn(root, "discover-list", "action-" + name)
+        tryVerify(function() { var x = within(root, "discover-list", "staged-" + name); return x !== null && x.visible }, 3000)
+        compare(within(root, "discover-list", "staged-" + name).name, "Don't install " + name)
+        verify(findChild(within(root, "discover-list", "mod-" + name), "staged-frame").visible, "the card is framed")
+        compare(findChild(root, "changes-review").text, "Show")
+        click(root, "changes-review")
+        verify(findChild(root, "requested-" + name).visible)
+        verify(findChild(root, "clear-all").enabled)
+        click(root, "take-out-" + name)
+        tryVerify(function() { return app(root).planCount === 0 }, 2000)
+        verify(!findChild(root, "clear-all").enabled, "Clear all is off with nothing staged")
+        verify(!findChild(root, "review-apply").enabled)
+    }
+
     // A frontend that asks before the backend's own connect has finished gets no device; it asks again once the backend is connected.
     function test_asksForTheDeviceAgainOnceTheBackendIsConnected() {
         fake.install()

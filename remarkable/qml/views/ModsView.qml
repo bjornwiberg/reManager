@@ -512,9 +512,17 @@ Item {
                     objectName: "upgrade-" + modelData
                     width: upgradeRows.width
                     height: Theme.px(92)
-                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(1); color: Theme.rule }
+                    readonly property bool staged: view.app.isStaged("upgrade", modelData)
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(1); color: Theme.rule; visible: !parent.staged }
+                    // Staged: framed, with ✕ to take it out, as in the other lists.
+                    Rectangle {
+                        visible: parent.staged
+                        anchors.fill: parent; anchors.topMargin: Theme.px(4); anchors.bottomMargin: Theme.px(4)
+                        radius: Theme.px(10); color: "transparent"; border.color: Theme.ink; border.width: Theme.px(2.5)
+                    }
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left; anchors.leftMargin: parent.staged ? Theme.px(16) : 0
                         spacing: Theme.px(6)
                         Label { text: modelData; size: 20; bold: true }
                         Label { text: view.app.upgrades[modelData].from + " → " + view.app.upgrades[modelData].to; size: 16; muted: true }
@@ -522,10 +530,16 @@ Item {
                     MouseArea { anchors.fill: parent; onClicked: view.opened(modelData) }
                     Button {
                         objectName: "upgrade-button-" + modelData
+                        visible: !parent.staged
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        text: view.app.isStaged("upgrade", modelData) ? "Upgrading" : "Upgrade"
-                        icon: view.app.isStaged("upgrade", modelData) ? "check" : ""
-                        emphasized: true
+                        text: "Upgrade"; emphasized: true
+                        onClicked: view.app.toggleUpgrade(modelData)
+                    }
+                    IconButton {
+                        objectName: "dont-upgrade-" + modelData
+                        visible: parent.staged
+                        anchors.right: parent.right; anchors.rightMargin: Theme.px(10); anchors.verticalCenter: parent.verticalCenter
+                        icon: "close"; name: "Don't upgrade " + modelData
                         onClicked: view.app.toggleUpgrade(modelData)
                     }
                 }
