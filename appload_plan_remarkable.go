@@ -78,11 +78,17 @@ type planRunner struct {
 	mu      sync.Mutex
 	current *runningPlan
 	last    *planDoneEvent
-	waiters map[string]chan json.RawMessage
+	waiters map[string]chan phaseResult
+}
+
+// phaseResult is a phase's op:done, and whether the backend cancelled it for reporting nothing (watchStalls).
+type phaseResult struct {
+	data    json.RawMessage
+	stalled bool
 }
 
 func newPlanRunner(b *appLoadBridge, lastPath string) *planRunner {
-	p := &planRunner{b: b, lastPath: lastPath, waiters: map[string]chan json.RawMessage{}}
+	p := &planRunner{b: b, lastPath: lastPath, waiters: map[string]chan phaseResult{}}
 	if lastPath != "" {
 		if data, err := os.ReadFile(lastPath); err == nil {
 			var done planDoneEvent
@@ -95,13 +101,13 @@ func newPlanRunner(b *appLoadBridge, lastPath string) *planRunner {
 }
 
 // operationDone is called with every op:done, so a phase waiting on its operation can go on.
-func (p *planRunner) operationDone(id string, data json.RawMessage) {
+func (p *planRunner) operationDone(id string, data json.RawMessage, stalled bool) {
 	p.mu.Lock()
 	waiter, ok := p.waiters[id]
 	delete(p.waiters, id)
 	p.mu.Unlock()
 	if ok {
-		waiter <- data
+		waiter <- phaseResult{data, stalled}
 	}
 }
 
@@ -220,13 +226,17 @@ func (p *planRunner) run(id string, req planRequest) {
 			Canceled bool   `json:"canceled"`
 			Error    string `json:"error"`
 		}
-		json.Unmarshal(result, &outcome)
+		json.Unmarshal(result.data, &outcome)
+		if result.stalled {
+			done.Outcome, done.Phase, done.Error = "failed", phase.name, stallMessage
+			break
+		}
 		if outcome.Canceled {
 			done.Outcome = "stopped"
 			break
 		}
 		if !outcome.OK {
-			done.Outcome, done.Phase, done.Error = "failed", phase.name, outcome.Error
+			done.Outcome, done.Phase, done.Error = "failed", phase.name, explainNetworkError(outcome.Error)
 			if done.Error == "" {
 				done.Error = "The operation did not complete."
 			}
@@ -250,9 +260,9 @@ func (p *planRunner) run(id string, req planRequest) {
 }
 
 // runPhase starts the phase's operation through the bridge, so it is tracked like a frontend's call, and waits for its op:done.
-func (p *planRunner) runPhase(planID string, phase planPhase) (json.RawMessage, error) {
+func (p *planRunner) runPhase(planID string, phase planPhase) (phaseResult, error) {
 	opID := planID + "-" + phase.name
-	waiter := make(chan json.RawMessage, 1)
+	waiter := make(chan phaseResult, 1)
 	p.mu.Lock()
 	p.waiters[opID] = waiter
 	p.current.Phase, p.current.Operation = phase.name, opID
@@ -268,7 +278,7 @@ func (p *planRunner) runPhase(planID string, phase planPhase) (json.RawMessage, 
 		p.mu.Lock()
 		delete(p.waiters, opID)
 		p.mu.Unlock()
-		return nil, errors.New(res.Error.Message)
+		return phaseResult{}, errors.New(res.Error.Message)
 	}
 	return <-waiter, nil
 }

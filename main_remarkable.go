@@ -204,6 +204,9 @@ func runDaemon() error {
 	log.Printf("backend daemon %s listening on %s", version, daemonSocket())
 
 	go connectLocally(s.connection)
+	go bridge.watchStalls(ctx, stallLimit())
+	go keepAwakeWhileBusy(ctx, s.os, func() bool { return bridge.operationsRunning() > 0 },
+		func() bool { return s.system.GetSettings().PreventSleep }, 5*time.Second)
 
 	stop := make(chan string, 1)
 	requestStop := func(why string) {

@@ -55,6 +55,9 @@ Not run: the handover says to ask before anything runs against a real tablet, an
    - no `could not leave xochitl's cgroup`;
    - `plan … succeeded`.
 9. **Swipe** from the top center to the middle with nothing running. `pgrep -f 'entry --daemon'` should be empty within a few seconds.
+10. **Sleep during a download:** stage a large mod (micro), Apply, and press the power button while it says Downloading. Wake it after about a minute. The plan should either finish or fail within about a minute with a reason, never stay on Applying; Retry should then work. Repeat with a sleep of ten minutes or more, and with Wi-Fi turned off instead of sleeping.
+11. **Keep-awake:** with the screen-sleep timeout at its shortest, start an install and leave the tablet: it should not sleep until the install ends, and should sleep as usual once it has.
+12. **Rotation:** turn the tablet to landscape with reManager open, and back. Check whether AppLoad turns its window, and that the layout follows ([M6](M6-other-models.md)).
 
 Things to watch, which the fake tablet cannot show:
 
@@ -63,3 +66,20 @@ Things to watch, which the fake tablet cannot show:
 - **Fonts.** The tablet's default font is used.
 - **E-ink refresh.** Ghosting after page changes.
 - **Memory.** The backend binary is 17 MB.
+- **A real suspend.** The fake tablet's sleep is `docker pause`, which freezes processes but lets the clocks run, and its network loss is a proxy (see [sleep and network loss](#sleep-and-network-loss)).
+
+## Sleep and network loss
+
+When the tablet sleeps, every process freezes and Wi-Fi goes off; on waking, a download may carry on, fail, or wait for data that never comes. On the tablet reManager downloads packages itself (proxy mode, on by default) and hands them to Vellum.
+
+- **Downloads** already give up after 60 s without data (`httputil.GetStreaming`), and a refused or dropped connection fails at once. The install then fails, and Retry applies again. Such errors read like "failed to download jq: context canceled", so the backend adds that the network went away during a download, for example in sleep (`explainNetworkError`).
+- **Anything else that hangs** (Vellum, apk, a hook) is caught by the backend's watchdog (`appload_watch_remarkable.go`): an operation that reports nothing for 10 minutes, and is not waiting for an answer, is cancelled (`op:stalled`); a plan then fails with a message that names sleep as the likely cause. The hashtable rebuild, the longest silent step, takes about a minute.
+- Both use Go's monotonic clock, which does not advance while the tablet is suspended, so time asleep never counts towards either limit.
+- **Keep-awake.** reManager's connect keeps the tablet awake while connected (Settings › Prevent sleep, on by default), which on the tablet would have been as long as the backend lives, including the idle minutes after the app closes. The backend now turns it on only while an operation or plan runs. The power button still sleeps the tablet, so the Applying screen says not to.
+- **The catalog after a sleep.** Nothing tells the app the tablet woke, but its minute timer sees the wall clock jump; if the catalog is then older than an hour, it is refreshed quietly 30 s later, once Wi-Fi is back. The refresh button next to search does it any time.
+
+Tested:
+
+- `TestPortSleepAndNetworkLoss` (integration): a real package download from packages.vellum.delivery through a proxy in the test, on the fake tablet: a short `docker pause` that the connection survives (the install succeeds); a pause that loses the connection (the plan fails within 90 s of waking, with a reason, and applying again succeeds; with the test's 45 s limit the watchdog gets there before the 60 s download guard, while on the tablet, with 10 minutes, the guard does); a dropped connection without a pause (fails at once, applying again succeeds); 20 s without network that then comes back (succeeds); and an install whose Vellum step hangs silently (stopped as stalled after the limit, its process gone; keep-awake pulses while it runs and stops after).
+- Unit tests: `appload_watch_remarkable_test.go` (what counts as stalled, the plan failing, keep-awake on and off, the explanation for download errors), and `tst_app.qml` (the refresh after a sleep, quiet failures, the stalled message).
+

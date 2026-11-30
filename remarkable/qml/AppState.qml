@@ -25,6 +25,8 @@ QtObject {
     property var favorites: []
     property bool catalogLoading: false
     property bool catalogFailed: false
+    // When the catalog was last loaded (Date.now()), for refreshing it after the tablet has slept (wakeCheck).
+    property real catalogLoadedAt: 0
 
     // The staged changes and what Vellum says about them.
     property var plan: Plan.emptyPlan()
@@ -109,16 +111,39 @@ QtObject {
         call("PackagesService.GetPackages", [device, firmware, arch], function(list) {
             packages = list || []
             catalogLoading = false
+            catalogLoadedAt = Date.now()
         }, function(e) { catalogLoading = false; console.warn("GetPackages: " + e.message) })
         call("PackagesService.CatalogLoadFailed", [], function(failed) { catalogFailed = !!failed })
     }
 
-    function refreshCatalog() {
+    // quiet leaves out the message on failure, for a refresh nobody asked for.
+    function refreshCatalog(quiet) {
         catalogLoading = true
         call("PackagesService.RefreshMetadata", [], function() { loadCatalog(); loadInstalled() }, function(e) {
             catalogLoading = false
-            flash("Could not refresh the catalog: " + e.message)
+            if (!quiet) flash("Could not refresh the catalog: " + e.message)
         })
+    }
+
+    // After the tablet has slept. Nothing tells the app it woke; but a timer that ticks every minute while awake sees the wall clock jump
+    // over the time asleep. Then, if the catalog is older than staleAfter, it is refreshed, after wakeDelay so Wi-Fi is back first.
+    property real wakeTickMs: 60 * 1000
+    property real staleAfter: 60 * 60 * 1000
+    property real wakeDelay: 30 * 1000
+    property real lastTick: 0
+    function wakeCheck(now) {
+        var slept = lastTick > 0 && now - lastTick > 3 * wakeTickMs
+        lastTick = now
+        if (slept && catalogLoadedAt > 0 && now - catalogLoadedAt > staleAfter)
+            wakeRefresh.restart()
+    }
+    property Timer wakeTimer: Timer {
+        interval: app.wakeTickMs; repeat: true; running: true
+        onTriggered: app.wakeCheck(Date.now())
+    }
+    property Timer wakeRefresh: Timer {
+        interval: app.wakeDelay
+        onTriggered: if (!app.applying && !app.catalogLoading) app.refreshCatalog(true)
     }
 
     function loadInstalled() {
@@ -326,10 +351,14 @@ QtObject {
         case "backend:auto-answered":
             if (prompt && prompt.id === data.id) prompt = null
             break
+        case "op:stalled":
+            // The backend cancels it; its op:done follows, and shows this instead of "canceled".
+            if (operation && data.id === operation.id) operation = Object.assign({}, operation, { stalled: data.message })
+            break
         case "op:done":
             if (prompt && prompt.id === data.id) prompt = null
             if (operation && data.id === operation.id) {
-                operation = Object.assign({}, operation, { done: true, ok: data.ok, error: data.error || "" })
+                operation = Object.assign({}, operation, { done: true, ok: data.ok, error: operation.stalled || data.error || "" })
                 loadSystem()
             }
             break

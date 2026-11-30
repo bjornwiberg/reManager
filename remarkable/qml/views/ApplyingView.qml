@@ -41,7 +41,7 @@ Rectangle {
         Label {
             objectName: "applying-detail"
             width: parent.width; size: 17; color: Theme.body
-            text: !view.result ? "The interface restarts once at the end. You can close reManager; the changes carry on and the result is shown next time."
+            text: !view.result ? "The interface restarts once at the end. You can close reManager; the changes carry on and the result is shown next time. The tablet stays awake meanwhile; don’t put it to sleep with the power button, as that cuts off downloads."
                 : view.result.outcome === "failed" ? "During " + view.result.phase + ": " + view.result.error
                 : view.result.outcome === "stopped" ? "What finished before the stop stays applied."
                 : (view.result.done || []).length + (view.result.done.length === 1 ? " step" : " steps") + " completed."

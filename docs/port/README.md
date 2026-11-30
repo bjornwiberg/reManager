@@ -12,7 +12,7 @@ reManager running on the reMarkable itself, as an AppLoad app, so mods can be br
 | [M3 Surviving restarts](M3-surviving-restarts.md) | done | relay and daemon, leaves xochitl's cgroup; operation and plan results kept on disk |
 | [M4 QML frontend](M4-frontend.md) | done | all ten mockup views; the backend applies plans and answers prompts nobody can |
 | [M5 Packaging](M5-packaging.md), [INSTALL](INSTALL.md) | done, except the smoke test on a real tablet | AppLoad app, Vellum recipe, install paths 1 to 3 tested on the fake tablet |
-| [M6 Other models](M6-other-models.md) | done in emulation | armv7 builds run under emulation; every screen size checked |
+| [M6 Other models](M6-other-models.md) | done in emulation | armv7 builds run under emulation; every screen size checked, upright and in landscape |
 
 ## Where things are
 
@@ -21,6 +21,7 @@ reManager running on the reMarkable itself, as an AppLoad app, so mods can be br
 | `main_remarkable.go`, `appload_*_remarkable.go` | the tablet's entry point, the bridge, plans |
 | `connectionservice_dial_remarkable.go` | routes `dialTablet` to localssh |
 | `services.go` | the service wiring shared by both entry points (moved from `main.go`) |
+| `appload_watch_remarkable.go` | stalled operations, keep-awake only while something runs ([M5](M5-packaging.md#sleep-and-network-loss)) |
 | `internal/localssh`, `internal/appload`, `internal/detach` | local SSH server, AppLoad framing, cgroup escape |
 | `remarkable/` | QML frontend, its tests and tools, AppLoad manifest |
 | `packaging/vellum/remanager-appload/VELBUILD` | the Vellum recipe |
@@ -49,7 +50,7 @@ scripts/remarkable/package.sh && scripts/remarkable/build-apk.sh  # the app and 
 
 ## Open
 
-- **Smoke test on a real Paper Pro.** The checklist is in [M5](M5-packaging.md). After that, a reMarkable 2 and a Paper Pro Move.
+- **Smoke test on a real Paper Pro.** The checklist is in [M5](M5-packaging.md), including sleep during a download and rotation. After that, a reMarkable 2 and a Paper Pro Move.
 - **Before submitting to Vellum:** fill in the recipe's maintainer, publish the tarballs as a release, and compute the checksums.
 - **Before any PR upstream:** ask the maintainer about AI-written code (handover, risk 4).
 - **Four integration tests fail on this machine** regardless of the port. Three are the live Vellum index having moved past the fake tablet's OS 3.27; one is Docker Desktop on macOS. See [M0](M0-baseline.md).

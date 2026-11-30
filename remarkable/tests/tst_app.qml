@@ -240,6 +240,64 @@ TestCase {
         verify(!findChild(root, "prompt-dialog").visible)
     }
 
+    // After the tablet has slept (the minute timer sees the wall clock jump), a catalog older than an hour is refreshed, quietly, once
+    // Wi-Fi has had time to come back. Without a sleep, or with a fresh catalog, nothing happens.
+    function test_refreshesAStaleCatalogAfterSleep() {
+        var root = start({ "PackagesService.RefreshMetadata": null })
+        var state = app(root)
+        state.wakeDelay = 20
+        var t0 = state.catalogLoadedAt
+        verify(t0 > 0, "the catalog load is timed")
+
+        state.lastTick = 0
+        state.wakeCheck(t0 + 60 * 1000)                       // first tick
+        state.wakeCheck(t0 + 2 * 60 * 1000)                   // awake, a minute later
+        wait(100)
+        compare(fake.callsTo("PackagesService.RefreshMetadata").length, 0, "no sleep, no refresh")
+
+        state.wakeCheck(t0 + 30 * 60 * 1000)                  // slept 28 minutes, but the catalog is only 30 minutes old
+        wait(100)
+        compare(fake.callsTo("PackagesService.RefreshMetadata").length, 0, "a fresh catalog is kept")
+
+        state.wakeCheck(t0 + 5 * 60 * 60 * 1000)              // slept hours
+        tryVerify(function() { return fake.callsTo("PackagesService.RefreshMetadata").length === 1 }, 2000, "refreshed after the sleep")
+        tryVerify(function() { return state.catalogLoadedAt > t0 }, 2000, "and the catalog reloaded")
+    }
+
+    function test_refreshAfterSleepIsQuietAndWaitsForAPlan() {
+        var root = start({ "PackagesService.RefreshMetadata": { error: { message: "no network", kind: "RuntimeError" } } })
+        var state = app(root)
+        state.wakeDelay = 20
+        var flashes = []
+        state.flash.connect(function(m) { flashes.push(m) })
+        state.applying = true
+        state.lastTick = 0
+        state.wakeCheck(state.catalogLoadedAt + 1000)
+        state.wakeCheck(state.catalogLoadedAt + 5 * 60 * 60 * 1000)
+        wait(150)
+        compare(fake.callsTo("PackagesService.RefreshMetadata").length, 0, "no refresh while changes are applied")
+        state.applying = false
+        state.refreshCatalog(true)
+        tryVerify(function() { return fake.callsTo("PackagesService.RefreshMetadata").length === 1 })
+        wait(100)
+        compare(flashes, [], "a refresh nobody asked for shows no message when it fails")
+        state.refreshCatalog()
+        tryCompare(flashes, "length", 1, 2000, "one asked for does")
+    }
+
+    // An operation the backend gave up on (op:stalled) says why, not just "canceled".
+    function test_stalledOperationSaysWhy() {
+        var root = start({ "PackagesService.RunSystemTask": null })
+        app(root).runOperation("Turning off automatic updates", "PackagesService.RunSystemTask", ["disable-updates", "rmppure"])
+        tryVerify(function() { return fake.callsTo("PackagesService.RunSystemTask").length === 1 })
+        var id = fake.callsTo("PackagesService.RunSystemTask")[0].args[0]
+        fake.emitEvent("op:stalled", { id: id, message: "Nothing happened for a long time, so reManager stopped waiting." })
+        fake.emitEvent("op:done", { id: id, ok: false, canceled: true, error: "canceled" })
+        var dialog = findChild(root, "operation-dialog")
+        tryCompare(findChild(dialog, "dialog-title"), "text", "Failed")
+        compare(findChild(dialog, "dialog-message").text, "Nothing happened for a long time, so reManager stopped waiting.")
+    }
+
     function test_systemViewTurnsOffAutomaticUpdates() {
         var root = start({ "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true }, "PackagesService.RunSystemTask": null })
         click(root, "segment-system")

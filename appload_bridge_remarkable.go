@@ -67,6 +67,10 @@ type trackedOperation struct {
 	Result     json.RawMessage   `json:"result,omitempty"`
 	// AutoAnswered is set when the backend answered a prompt because no frontend was attached.
 	AutoAnswered *autoAnswer `json:"autoAnswered,omitempty"`
+	// Stalled is set when the backend cancelled the operation because it reported nothing for too long (watchStalls).
+	Stalled bool `json:"stalled,omitempty"`
+	// lastActivity is when the operation last reported something or was answered, on the monotonic clock.
+	lastActivity time.Time
 }
 
 // maxTrackedOutput keeps the tail of an operation's output; the full log is in reManager's command logs.
@@ -395,7 +399,7 @@ func (b *appLoadBridge) autoAnswer(id string) {
 		return
 	}
 	title, answer := defaultAnswer(op.Prompt)
-	op.Prompt = nil
+	op.Prompt, op.lastActivity = nil, time.Now()
 	auto := &autoAnswer{ID: id, Title: title, Answer: answer}
 	op.AutoAnswered = auto
 	b.mu.Unlock()
@@ -447,7 +451,8 @@ func (b *appLoadBridge) trackStart(req callRequest) {
 		op.Method, op.Args = req.Method, req.Args
 		return
 	}
-	b.running[id] = &trackedOperation{ID: id, Method: req.Method, Args: req.Args, StartedAt: time.Now()}
+	now := time.Now()
+	b.running[id] = &trackedOperation{ID: id, Method: req.Method, Args: req.Args, StartedAt: now, lastActivity: now}
 }
 
 // trackAbandon forgets an operation whose method refused its arguments, so it never started.
@@ -464,7 +469,7 @@ func (b *appLoadBridge) clearPrompt(raw json.RawMessage) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if op, ok := b.running[opID(raw)]; ok {
-		op.Prompt = nil
+		op.Prompt, op.lastActivity = nil, time.Now()
 	}
 }
 
@@ -484,6 +489,7 @@ func (b *appLoadBridge) observe(event *application.CustomEvent) {
 		b.running[head.ID] = op
 	}
 	b.lastActive = time.Now()
+	op.lastActivity = b.lastActive
 	var finished *trackedOperation
 	prompted := false
 	switch event.Name {
@@ -512,7 +518,7 @@ func (b *appLoadBridge) observe(event *application.CustomEvent) {
 	b.mu.Unlock()
 	if finished != nil {
 		b.saveLast(finished)
-		b.plans.operationDone(head.ID, finished.Result)
+		b.plans.operationDone(head.ID, finished.Result, finished.Stalled)
 	}
 	if prompted {
 		// After the event has gone out, so a frontend attaching meanwhile sees the prompt it was answered for.
