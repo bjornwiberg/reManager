@@ -6,6 +6,10 @@ It is packaged for Vellum as `remanager-appload`, and depends on `appload`, so V
 
 First target: reMarkable Paper Pro. The same steps work for the reMarkable 1 and 2 with the armv7 package; those have only been tested in emulation.
 
+<img src="screenshots/discover.png" width="240" alt="Discover"> <img src="screenshots/details.png" width="240" alt="Mod details"> <img src="screenshots/applying.png" width="240" alt="Applying changes">
+
+*Rendered from the app's QML by Qt with recorded demo data (`scripts/remarkable/docs-screenshots.sh`), not photographed on a tablet. More in [the port's README](README.md#screenshots).*
+
 ## Install it today
 
 ### 1. Build the package (on a computer)

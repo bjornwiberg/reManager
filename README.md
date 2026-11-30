@@ -92,6 +92,10 @@ Install from [Google Play](https://play.google.com/store/apps/details?id=io.scot
 
 reManager can also run on the tablet as an [AppLoad](https://github.com/asivery/rm-appload) app, to browse, install, remove and upgrade mods without a computer. It is not in the Vellum index yet; see [docs/port/INSTALL.md](docs/port/INSTALL.md) to build and sideload it, and [docs/port](docs/port/README.md) for how it works.
 
+<img src="docs/port/screenshots/all.png" width="300" alt="reManager on the tablet: all mods, with changes staged"> <img src="docs/port/screenshots/details.png" width="300" alt="reManager on the tablet: a mod's details">
+
+*Rendered from the tablet app's QML with demo data; more in [docs/port](docs/port/README.md#screenshots).*
+
 ## Screenshots
 
   <picture>

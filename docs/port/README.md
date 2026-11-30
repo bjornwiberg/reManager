@@ -2,6 +2,26 @@
 
 reManager running on the reMarkable itself, as an AppLoad app, so mods can be browsed, installed, removed and upgraded without a computer or phone. Work happens on the `port/appload` branch of a fork of `rmitchellscott/reManager`. Nothing has been proposed upstream.
 
+## Screenshots
+
+Rendered from the app's QML by Qt with recorded demo data (`scripts/remarkable/docs-screenshots.sh`), not photographed on a tablet. Paper Pro unless noted.
+
+| Discover | All, with changes staged | Mod details |
+|---|---|---|
+| <img src="screenshots/discover.png" width="260" alt="Discover: Popular, New and Updated"> | <img src="screenshots/all.png" width="260" alt="All mods with an install and a removal staged"> | <img src="screenshots/details.png" width="260" alt="A mod's details and README"> |
+
+| Changes to apply | Applying | A question during an install |
+|---|---|---|
+| <img src="screenshots/changes.png" width="260" alt="The staged changes"> | <img src="screenshots/applying.png" width="260" alt="Applying, with progress per mod"> | <img src="screenshots/prompt.png" width="260" alt="Hashtable rebuilt: how should the interface start?"> |
+
+| System | A link as a QR code | Paper Pro Move |
+|---|---|---|
+| <img src="screenshots/system.png" width="260" alt="System: attention, device, maintenance"> | <img src="screenshots/qr.png" width="260" alt="A project link as a QR code"> | <img src="screenshots/move.png" width="260" alt="The Paper Pro Move's narrower screen"> |
+
+| Landscape | Landscape, System |
+|---|---|
+| <img src="screenshots/landscape.png" width="400" alt="All mods in landscape"> | <img src="screenshots/landscape-system.png" width="400" alt="System in landscape, two columns"> |
+
 ## Status
 
 | Milestone | State | Notes |
@@ -46,6 +66,7 @@ go test -tags integration .                                     # Docker fake ta
 scripts/remarkable/test-qml.sh                                  # QML frontend, headless Qt in Docker
 scripts/remarkable/test-armv7.sh                                # armv7 builds under emulation
 scripts/remarkable/package.sh && scripts/remarkable/build-apk.sh  # the app and its apk
+scripts/remarkable/docs-screenshots.sh                          # the screenshots above
 ```
 
 ## Open

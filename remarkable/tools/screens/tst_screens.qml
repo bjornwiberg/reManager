@@ -14,6 +14,13 @@ Item {
         FakeBackend { id: fake }
         Component { id: mainComponent; Main { width: 1620; height: 2160 } }
 
+        // The recorded responses come from a Paper Pure; each render shows the model it is for.
+        function deviceInfo(device) {
+            var names = { rmpp: "Paper Pro", rmppmove: "Paper Pro Move", rm2: "reMarkable 2" }
+            return { batteryLevel: "84", firmware: "3.26.0.68", free: "5.2G", machine: names[device],
+                     model: device === "rm2" ? "reMarkable 2" : "reMarkable " + names[device], serial: "RM-DEMO-0000", total: "8.0G" }
+        }
+
         function shot(root, file) {
             wait(150)
             var done = false
@@ -35,6 +42,7 @@ Item {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
                 "ConnectionService.GetCurrentConnection": { deviceType: data.device, deviceId: "demo" },
+                "DeviceService.GetDeviceInfo": deviceInfo(data.device),
                 "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true },
                 "PackagesService.SimulateInstall": { packages: ["bettertoc-collapse"], requested: ["bettertoc-collapse"] }
             })
@@ -72,6 +80,7 @@ Item {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
                 "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
+                "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
                 "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true },
                 "PackagesService.SimulateInstall": { packages: ["bettertoc", "bettertoc-collapse"], requested: ["bettertoc-collapse"] },
                 "PackagesService.SimulateUninstall": { packages: ["koreader"] },
