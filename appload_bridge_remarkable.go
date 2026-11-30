@@ -101,6 +101,7 @@ var backendMethods = []string{
 	"Backend.StopPlan",
 	"Backend.LastPlan",
 	"Backend.ClearLastPlan",
+	"Backend.LocalPackageInfo",
 }
 
 type backendStatus struct {
@@ -325,6 +326,16 @@ func (b *appLoadBridge) callBackend(req callRequest) callResult {
 			json.Unmarshal(req.Args[0], &id)
 		}
 		result = b.plans.stop(id)
+	case "Backend.LocalPackageInfo":
+		var name string
+		if len(req.Args) != 1 || json.Unmarshal(req.Args[0], &name) != nil {
+			return callResult{ID: req.ID, Error: &application.CallError{Message: "Backend.LocalPackageInfo expects a package name", Kind: application.TypeError}}
+		}
+		info, err := b.localPackageInfo(name)
+		if err != nil {
+			return callResult{ID: req.ID, Error: &application.CallError{Message: err.Error(), Kind: application.RuntimeError}}
+		}
+		result = info
 	case "Backend.LastPlan":
 		if last := b.plans.lastDone(); last != nil {
 			result = last

@@ -19,7 +19,13 @@ Rectangle {
     signal showQr(string title, string url)
 
     color: Theme.paper
-    readonly property var pkg: app.packageNamed(name) || { name: name, description: "", depends: [] }
+    // A mod the catalog does not list (sideloaded, as this app is until it is in the index, or since taken out) but that is installed
+    // is described from what Vellum has installed (Backend.LocalPackageInfo), instead of not at all.
+    property var localInfo: null
+    readonly property bool inCatalog: !!app.packageNamed(name)
+    readonly property var pkg: app.packageNamed(name) || (localInfo
+        ? { name: name, description: localInfo.description, url: localInfo.webpage, license: localInfo.license, version: localInfo.version, depends: localInfo.depends }
+        : { name: name, description: "", depends: [] })
     readonly property string action: app.actionFor(name)
 
     onNameChanged: load()
@@ -27,6 +33,11 @@ Rectangle {
 
     function load() {
         tab = "overview"
+        localInfo = null
+        if (name && !app.packageNamed(name) && app.installed[name] !== undefined) {
+            var asked = name
+            app.call("Backend.LocalPackageInfo", [name], function(info) { if (view.name === asked) localInfo = info })
+        }
         readmeFlick.contentY = 0
         readme = []
         releases = []
@@ -226,6 +237,13 @@ Rectangle {
                     text: "<font color=\"" + Theme.muted + "\">" + modelData.label + "</font>&nbsp;&nbsp;" + modelData.text
                     size: 16
                 }
+            }
+            Label {
+                objectName: "details-not-in-catalog"
+                visible: !view.inCatalog && view.app.installed[view.name] !== undefined
+                text: "Not in the Vellum catalog (sideloaded, or no longer listed), so this is what Vellum has installed"
+                    + (view.localInfo && view.localInfo.size ? ", " + view.localInfo.size + "." : ".")
+                size: 16; muted: true; width: parent.width
             }
             Label {
                 objectName: "details-conflict-reason"

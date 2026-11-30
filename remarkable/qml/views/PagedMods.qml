@@ -18,7 +18,13 @@ Item {
     // How many rows fit at once, for the layout checks.
     readonly property int visibleRows: Math.floor(flick.height / rowHeight)
     property alias flickable: flick
-    onItemsChanged: flick.positionViewAtBeginning()
+    // Discover: the mods that do not suit this tablet come last, behind "› N incompatible", as on the desktop.
+    property bool groupIncompatible: false
+    property bool showIncompatible: false
+    readonly property var usable: groupIncompatible ? items.filter(function(p) { return p.compatible !== false }) : items
+    readonly property var incompatible: groupIncompatible ? items.filter(function(p) { return p.compatible === false }) : []
+    readonly property var entries: incompatible.length ? usable.concat([{ __toggle: true }]).concat(showIncompatible ? incompatible : []) : usable
+    onItemsChanged: { showIncompatible = false; flick.positionViewAtBeginning() }
 
     Rectangle { width: parent.width; height: Theme.px(1.5); color: Theme.ink; visible: list.items.length > 0 }
     // Rows are created as they come on screen (a ListView), so opening a long list costs only the rows in view.
@@ -28,7 +34,7 @@ Item {
         anchors.fill: parent
         anchors.topMargin: Theme.px(1.5)
         clip: true
-        model: list.visible ? list.items : []
+        model: list.visible ? list.entries : []
         cacheBuffer: Math.max(0, Math.round(height / 2))
         boundsBehavior: Flickable.StopAtBounds
         flickDeceleration: 8000
@@ -38,17 +44,35 @@ Item {
         // The list takes the presses on it, so it ends typing itself: a scroll, or a tap on a part with no control.
         onMovementStarted: Keyboard.hide()
         TapHandler { onTapped: Keyboard.hide() }
-        delegate: ModRow {
+        delegate: Loader {
             width: flick.width
-            name: modelData.name
-            description: modelData.description || ""
-            meta: Format.formatCount(modelData.downloadsAll || 0) + " downloads · " + Format.relativeTime(Catalog.releasedSeconds(modelData))
-            starred: list.app.isFavorite(modelData.name)
-            action: list.app.actionFor(modelData.name, list.context)
-            reason: list.app.incompatibleLabel(modelData.name)
-            onOpened: list.opened(modelData.name)
-            onStarToggled: list.app.toggleFavorite(modelData.name)
-            onActionClicked: list.app.act(modelData.name)
+            property var entry: modelData
+            sourceComponent: modelData.__toggle ? toggleRow : modRow
+        }
+        Component {
+            id: toggleRow
+            IncompatibleToggle {
+                width: parent ? parent.width : 0
+                count: list.incompatible.length
+                open: list.showIncompatible
+                onToggled: list.showIncompatible = !list.showIncompatible
+            }
+        }
+        Component {
+            id: modRow
+            ModRow {
+                readonly property var p: parent ? parent.entry : ({})
+                width: parent ? parent.width : 0
+                name: p.name || ""
+                description: p.description || ""
+                meta: Format.formatCount(p.downloadsAll || 0) + " downloads · " + Format.relativeTime(Catalog.releasedSeconds(p))
+                starred: list.app.isFavorite(name)
+                action: list.app.actionFor(name, list.context)
+                reason: list.app.incompatibleLabel(name)
+                onOpened: list.opened(name)
+                onStarToggled: list.app.toggleFavorite(name)
+                onActionClicked: list.app.act(name)
+            }
         }
     }
     Label {

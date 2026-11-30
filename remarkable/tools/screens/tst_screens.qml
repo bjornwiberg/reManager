@@ -76,6 +76,34 @@ Item {
             shot(root, data.tag + "-6-qr.png")
         }
 
+        // Mods that do not suit the tablet, last and dimmed behind "› N incompatible" (opened here).
+        function test_incompatible() {
+            var xhr = new XMLHttpRequest()
+            xhr.open("GET", Qt.resolvedUrl("../../tests/fixtures/demo.json"), false); xhr.send()
+            var list = JSON.parse(xhr.responseText).responses["PackagesService.GetPackages"]
+            var ui = list.filter(function(p) { return (p.categories || []).indexOf("ui") >= 0 })
+            var odd = [ui[ui.length - 1].name, ui[ui.length - 2].name]
+            list = list.map(function(p) { return odd.indexOf(p.name) >= 0 ? Object.assign({}, p, { compatible: false, incompatibleReason: "device" }) : p })
+            fake.install()
+            fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
+                "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
+                "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
+                "PackagesService.GetPackages": list
+            })
+            var root = createTemporaryObject(mainComponent, stage)
+            fake.sayHello(0)
+            var mods = findChild(root, "mods-view")
+            tryVerify(function() { return mods.app.packages.length > 0 }, 3000)
+            mods.viewMode = "list"
+            mods.select("category", "ui")
+            wait(300)
+            var flick = findChild(findChild(root, "discover-list"), "mod-list-flickable")
+            flick.positionViewAtEnd(); wait(200)
+            findChild(root, "discover-list").showIncompatible = true
+            wait(200); flick.positionViewAtEnd(); wait(300)
+            shot(root, "incompatible.png")
+        }
+
         // Following a developer: their mods released since show in "From developers you follow", and Discover counts them.
         function test_follow() {
             var xhr = new XMLHttpRequest()

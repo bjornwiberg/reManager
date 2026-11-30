@@ -468,6 +468,10 @@ TestCase {
         })
         var root = start({ "PackagesService.GetPackages": list, "PackagesService.GetReadmeContent": "", "PackagesService.GetPackageReleases": [] })
         searchFor(root, name)
+        // Last, behind "› 1 incompatible", as on the desktop; then dimmed with its reason.
+        tryVerify(function() { return within(root, "discover-list", "incompatible-toggle") !== null }, 3000, "the incompatible mods are grouped")
+        compare(within(root, "discover-list", "incompatible-" + name), null, "hidden until the toggle is opened")
+        clickIn(root, "discover-list", "incompatible-toggle")
         tryVerify(function() { var b = within(root, "discover-list", "incompatible-" + name); return b !== null && b.visible }, 3000, "the card says it is incompatible")
         compare(app(root).incompatibleLabel(name), "Other models")
         root.detailName = name
@@ -491,6 +495,28 @@ TestCase {
         click(root, "upgrades-view-toggle")
         compare(mods.viewMode, "grid", "the same choice everywhere")
         verify(findChild(root, "upgrades-grid").visible)
+    }
+
+    // An installed mod the catalog does not list (sideloaded, as this app) is described from what Vellum has installed.
+    function test_detailsOfAModNotInTheCatalog() {
+        var installed = { "remanager-appload": "0.1.0-r11" }
+        var root = start({
+            "PackagesService.GetInstalledPackagesWithVersions": installed,
+            "Backend.LocalPackageInfo": { name: "remanager-appload", version: "0.1.0-r11", description: "Browse, install, remove and upgrade mods on the tablet itself, without a computer",
+                webpage: "https://github.com/bjornwiberg/reManager", license: "GPL-3.0", size: "16 MiB", depends: ["appload"] },
+            "PackagesService.GetPackageReleases": []
+        })
+        tryVerify(function() { return app(root).installed["remanager-appload"] !== undefined }, 3000)
+        root.detailName = "remanager-appload"
+        var details = findChild(root, "details-view")
+        tryVerify(function() { return fake.callsTo("Backend.LocalPackageInfo").length === 1 }, 2000)
+        tryVerify(function() { return details.localInfo !== null }, 2000)
+        verify(findChild(details, "details-not-in-catalog").visible)
+        verify(findChild(details, "details-not-in-catalog").text.indexOf("16 MiB") >= 0)
+        compare(findChild(details, "fact-License").text, "GPL-3.0")
+        compare(findChild(details, "fact-Version").text, "0.1.0-r11")
+        compare(findChild(details, "project-url").text, "github.com/bjornwiberg/reManager")
+        verify(findChild(details, "details-dependencies").text.indexOf("appload") >= 0)
     }
 
     // An installed mod shows Installed in Discover, as on the desktop; it is removed from the Installed tab.

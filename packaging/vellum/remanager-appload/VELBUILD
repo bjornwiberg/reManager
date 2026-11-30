@@ -5,7 +5,7 @@
 maintainer="[maintainer name] <[maintainer email]>"
 pkgname=remanager-appload
 pkgver=0.1.0
-pkgrel=11
+pkgrel=12
 upstream_author="bjornwiberg"
 category="utilities"
 pkgdesc="Browse, install, remove and upgrade mods on the tablet itself, without a computer"

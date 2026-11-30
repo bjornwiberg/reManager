@@ -20,9 +20,23 @@ GridView {
 
     readonly property int columns: width / Theme.u >= 600 ? 2 : 1
     readonly property real gap: Theme.px(14)
-    onItemsChanged: positionViewAtBeginning()
+    // Discover: the mods that do not suit this tablet come last, behind "› N incompatible", as on the desktop. In two columns the
+    // toggle takes a whole row: an empty cell before it when the last row is half full, and one after it that it spans.
+    property bool groupIncompatible: false
+    property bool showIncompatible: false
+    readonly property var usable: groupIncompatible ? items.filter(function(p) { return p.compatible !== false }) : items
+    readonly property var incompatible: groupIncompatible ? items.filter(function(p) { return p.compatible === false }) : []
+    readonly property var entries: {
+        if (!incompatible.length) return usable
+        var out = usable.slice()
+        if (columns > 1 && out.length % columns) out.push({ __spacer: true })
+        out.push({ __toggle: true })
+        for (var i = 1; i < columns; i++) out.push({ __spacer: true })
+        return showIncompatible ? out.concat(incompatible) : out
+    }
+    onItemsChanged: { showIncompatible = false; positionViewAtBeginning() }
     clip: true
-    model: visible ? items : []
+    model: visible ? entries : []
     cellWidth: Math.floor(width / columns)
     cellHeight: Theme.px(Theme.landscape ? 176 : 206) + gap
     cacheBuffer: Math.max(0, Math.round(height / 2))
@@ -42,27 +56,49 @@ GridView {
         text: grid.emptyText
         size: 17; muted: true; width: parent.width; y: Theme.px(24)
     }
-    delegate: Item {
+    delegate: Loader {
         width: grid.cellWidth
         height: grid.cellHeight
-        ModCard {
-            // The gap between columns is split, so both columns line up with the edges.
-            x: index % grid.columns === 0 ? 0 : grid.gap / 2
-            width: grid.cellWidth - (grid.columns > 1 ? grid.gap / 2 : 0)
-            height: grid.cellHeight - grid.gap
-            readonly property var upgrade: grid.context === "upgrades" ? grid.app.upgrades[modelData.name] : null
-            name: modelData.name
-            category: grid.categoryOf(modelData)
-            description: upgrade ? upgrade.from + " → " + upgrade.to : (modelData.description || "")
-            author: modelData.upstreamAuthor || ""
-            downloads: Format.formatCount(modelData[grid.dlField] || 0) + (grid.dlField === "downloads30d" ? "/mo" : "")
-            age: Format.relativeTime(grid.seconds(modelData))
-            starred: grid.app.isFavorite(modelData.name)
-            action: grid.context === "upgrades" ? (grid.app.isStaged("upgrade", modelData.name) ? "upgrading" : "upgrade") : grid.app.actionFor(modelData.name, grid.context)
-            reason: grid.app.incompatibleLabel(modelData.name)
-            onOpened: grid.opened(modelData.name)
-            onStarToggled: grid.app.toggleFavorite(modelData.name)
-            onActionClicked: grid.context === "upgrades" ? grid.app.toggleUpgrade(modelData.name) : grid.app.act(modelData.name)
+        property var entry: modelData
+        property int entryIndex: index
+        sourceComponent: modelData.__toggle ? toggleCell : modelData.__spacer ? null : cardCell
+    }
+    Component {
+        id: toggleCell
+        Item {
+            IncompatibleToggle {
+                width: grid.width
+                anchors.verticalCenter: parent.verticalCenter
+                count: grid.incompatible.length
+                open: grid.showIncompatible
+                onToggled: grid.showIncompatible = !grid.showIncompatible
+            }
+        }
+    }
+    Component {
+        id: cardCell
+        Item {
+            readonly property var p: parent ? parent.entry : ({})
+            readonly property int i: parent ? parent.entryIndex : 0
+            ModCard {
+                // The gap between columns is split, so both columns line up with the edges.
+                x: parent.i % grid.columns === 0 ? 0 : grid.gap / 2
+                width: grid.cellWidth - (grid.columns > 1 ? grid.gap / 2 : 0)
+                height: grid.cellHeight - grid.gap
+                readonly property var upgrade: grid.context === "upgrades" ? grid.app.upgrades[parent.p.name] : null
+                name: parent.p.name || ""
+                category: grid.categoryOf(parent.p)
+                description: upgrade ? upgrade.from + " → " + upgrade.to : (parent.p.description || "")
+                author: parent.p.upstreamAuthor || ""
+                downloads: Format.formatCount(parent.p[grid.dlField] || 0) + (grid.dlField === "downloads30d" ? "/mo" : "")
+                age: Format.relativeTime(grid.seconds(parent.p))
+                starred: grid.app.isFavorite(name)
+                action: grid.context === "upgrades" ? (grid.app.isStaged("upgrade", name) ? "upgrading" : "upgrade") : grid.app.actionFor(name, grid.context)
+                reason: grid.app.incompatibleLabel(name)
+                onOpened: grid.opened(name)
+                onStarToggled: grid.app.toggleFavorite(name)
+                onActionClicked: grid.context === "upgrades" ? grid.app.toggleUpgrade(name) : grid.app.act(name)
+            }
         }
     }
 }

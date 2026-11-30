@@ -240,6 +240,7 @@ Item {
                     objectName: visible ? "discover-list" : ""
                     app: view.app
                     context: "discover"
+                    groupIncompatible: true
                     items: view.items
                     emptyText: view.query !== "" ? "No mods match “" + view.query + "”."
                              : view.mode === "starred" ? "Tap the star on any mod to keep it here, installed or not. Stars are saved on the tablet and stay after the app is closed."
@@ -252,6 +253,7 @@ Item {
                     objectName: visible ? "discover-list" : ""
                     app: view.app
                     context: "discover"
+                    groupIncompatible: true
                     items: view.items
                     dlField: view.stats.dlField
                     timeField: view.stats.timeField

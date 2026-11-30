@@ -23,6 +23,7 @@ Item {
 
     Column {
         id: texts
+        opacity: row.action === "incompatible" ? 0.55 : 1
         anchors.left: parent.left
         anchors.right: buttons.left
         anchors.rightMargin: Theme.px(14)

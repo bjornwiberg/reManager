@@ -25,8 +25,10 @@ Rectangle {
     color: Theme.paper
 
     MouseArea { anchors.fill: parent; onClicked: card.opened() }
+    // A mod that does not suit the tablet is dimmed, its reason beside the star.
     Item {
         anchors.fill: parent
+        opacity: card.action === "incompatible" ? 0.55 : 1
         anchors.margins: Theme.px(18)
         Label {
             id: title
