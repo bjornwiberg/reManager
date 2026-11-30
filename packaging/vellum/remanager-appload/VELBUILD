@@ -1,8 +1,8 @@
 # reManager on the tablet, as an AppLoad app. For the Vellum repository (packages/remanager-appload/VELBUILD), written as its own
 # recipes are (appload, koreader): upstream_author owns url, and readme, licence and sources come from the release tag appload-v$pkgver,
 # where scripts/remarkable/package.sh's tarballs (VERSION=$pkgver) are the release's assets; sha512sums are those of the appload-v1.0.0
-# release. Before submitting: fill in the maintainer; for a later version, rerun the repository's scripts/update-checksums.sh.
-maintainer="[maintainer name] <[maintainer email]>"
+# release. For a later version, rerun the repository's scripts/update-checksums.sh.
+maintainer="Björn Wiberg <b@bjrn.nu>"
 pkgname=remanager-appload
 pkgver=1.0.0
 pkgrel=0
