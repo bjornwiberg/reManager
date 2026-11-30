@@ -12,6 +12,7 @@ Rectangle {
     property string age: ""
     property bool starred: false
     property string action: "add"
+    property string reason: ""
     signal opened()
     signal starToggled()
     signal actionClicked()
@@ -36,7 +37,7 @@ Rectangle {
             id: actions
             anchors.right: parent.right
             y: -Theme.px(4)
-            name: card.name; action: card.action; starred: card.starred
+            name: card.name; action: card.action; starred: card.starred; reason: card.reason
             onStarToggled: card.starToggled()
             onActionClicked: card.actionClicked()
         }

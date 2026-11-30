@@ -246,52 +246,20 @@ Item {
                              : view.app.catalogLoading ? "Loading the catalog…" : "No mods here."
                     onOpened: function(name) { view.opened(name) }
                 }
-                // Cards and developers are created as they come on screen (GridView), so opening a long list costs only what is in view.
-                GridView {
-                    id: gridView
+                ModGrid {
                     anchors.fill: parent
                     visible: listing.shown === "cards"
                     objectName: visible ? "discover-list" : ""
-                    readonly property int columns: width / Theme.u >= 600 ? 2 : 1
-                    readonly property real gap: Theme.px(14)
-                    readonly property var items: visible ? view.items : []
-                    onItemsChanged: positionViewAtBeginning()
-                    clip: true
-                    model: items
-                    cellWidth: Math.floor(width / columns)
-                    cellHeight: Theme.px(Theme.landscape ? 176 : 206) + gap
-                    cacheBuffer: Math.max(0, Math.round(height / 2))
-                    boundsBehavior: Flickable.StopAtBounds; flickDeceleration: 8000; maximumFlickVelocity: 5000; pixelAligned: true
-                    onMovementStarted: Keyboard.hide()
-                    onMovementEnded: Eink.clear("scroll")
-                    Label {
-                        visible: gridView.items.length === 0
-                        objectName: "empty-text"
-                        text: view.mode === "starred" ? "Tap the star on any mod to keep it here, installed or not. Stars are saved on the tablet and stay after the app is closed." : "No mods here."
-                        size: 17; muted: true; width: parent.width; y: Theme.px(24)
-                    }
-                    delegate: Item {
-                        width: gridView.cellWidth
-                        height: gridView.cellHeight
-                        ModCard {
-                            // The gap between columns is split, so both columns line up with the edges.
-                            x: index % gridView.columns === 0 ? 0 : gridView.gap / 2
-                            width: gridView.cellWidth - (gridView.columns > 1 ? gridView.gap / 2 : 0)
-                            height: gridView.cellHeight - gridView.gap
-                            name: modelData.name
-                            category: view.cardCategory(modelData)
-                            description: modelData.description || ""
-                            author: modelData.upstreamAuthor || ""
-                            downloads: view.downloadsText(modelData, view.stats.dlField)
-                            age: view.ageText(modelData, view.stats.timeField)
-                            starred: view.app.isFavorite(modelData.name)
-                            action: view.app.actionFor(modelData.name, "discover")
-                            onOpened: view.opened(modelData.name)
-                            onStarToggled: view.app.toggleFavorite(modelData.name)
-                            onActionClicked: view.app.act(modelData.name)
-                        }
-                    }
+                    app: view.app
+                    context: "discover"
+                    items: view.items
+                    dlField: view.stats.dlField
+                    timeField: view.stats.timeField
+                    activeCategory: view.mode === "category" ? view.category : ""
+                    emptyText: view.mode === "starred" ? "Tap the star on any mod to keep it here, installed or not. Stars are saved on the tablet and stay after the app is closed." : "No mods here."
+                    onOpened: function(name) { view.opened(name) }
                 }
+                // Developers are created as they come on screen too.
                 GridView {
                     id: devGrid
                     anchors.fill: parent
@@ -451,62 +419,127 @@ Item {
             }
         }
 
-        // Installed.
-        PagedMods {
-            objectName: "installed-list"
+        // Installed and Upgrades: a heading with the cards/rows toggle (the same choice as Discover's), then cards or rows.
+        Item {
+            id: installedTab
             anchors.fill: parent
             visible: view.tab === "installed"
-            app: view.app
-            items: Object.keys(view.app.installed).sort().map(function(name) {
+            readonly property var items: Object.keys(view.app.installed).sort().map(function(name) {
                 var pkg = view.app.packageNamed(name)
                 return pkg ? pkg : { name: name, description: "Installed, not in the catalog", downloadsAll: 0, version: view.app.installed[name] }
             }).filter(function(p) { return view.query === "" || p.name.indexOf(view.query.toLowerCase()) >= 0 })
-            emptyText: "No mods are installed."
-            onOpened: function(name) { view.opened(name) }
+            Item {
+                id: installedHeading
+                width: parent.width; height: Theme.px(56)
+                Label { text: installedTab.items.length + (installedTab.items.length === 1 ? " MOD INSTALLED" : " MODS INSTALLED"); size: 16; bold: true; font.letterSpacing: Theme.px(1.4); anchors.verticalCenter: parent.verticalCenter }
+                IconButton {
+                    objectName: "installed-view-toggle"
+                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    icon: view.viewMode === "grid" ? "list" : "grid"
+                    name: view.viewMode === "grid" ? "Switch to list view" : "Switch to card view"
+                    onClicked: view.viewMode = view.viewMode === "grid" ? "list" : "grid"
+                }
+            }
+            PagedMods {
+                anchors.top: installedHeading.bottom; anchors.topMargin: Theme.px(8)
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                visible: view.viewMode === "list"
+                objectName: visible ? "installed-list" : ""
+                app: view.app
+                items: installedTab.items
+                emptyText: "No mods are installed."
+                onOpened: function(name) { view.opened(name) }
+            }
+            ModGrid {
+                anchors.top: installedHeading.bottom; anchors.topMargin: Theme.px(8)
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                visible: view.viewMode === "grid"
+                objectName: visible ? "installed-list" : ""
+                app: view.app
+                context: "installed"
+                items: installedTab.items
+                emptyText: "No mods are installed."
+                onOpened: function(name) { view.opened(name) }
+            }
         }
 
-        // Upgrades.
         Item {
+            id: upgradesTab
             anchors.fill: parent
             visible: view.tab === "upgrades"
-            Column {
-                width: parent.width
-                spacing: Theme.px(20)
-                Row {
-                    width: parent.width
-                    visible: view.app.upgradeCount > 0
-                    Label { text: view.app.upgradeCount + (view.app.upgradeCount === 1 ? " upgrade available" : " upgrades available"); size: 16; bold: true; width: parent.width - upgradeAll.width; anchors.verticalCenter: parent.verticalCenter }
-                    Button { id: upgradeAll; objectName: "upgrade-all"; text: "Upgrade all"; primary: true; minHeight: 56; textSize: 18; onClicked: view.app.upgradeAll() }
+            readonly property var names: Object.keys(view.app.upgrades).sort()
+            readonly property var items: names.map(function(name) { return view.app.packageNamed(name) || { name: name, description: "", downloadsAll: 0 } })
+            Item {
+                id: upgradesHeading
+                width: parent.width; height: Theme.px(60)
+                Label {
+                    objectName: "no-upgrades"
+                    visible: view.app.upgradeCount === 0
+                    text: "Everything is up to date."; size: 17; muted: true; anchors.verticalCenter: parent.verticalCenter
                 }
-                Label { visible: view.app.upgradeCount === 0; objectName: "no-upgrades"; text: "Everything is up to date."; size: 17; muted: true }
-                Column {
-                    width: parent.width
-                    Repeater {
-                        model: Object.keys(view.app.upgrades).sort()
-                        delegate: Item {
-                            objectName: "upgrade-" + modelData
-                            width: parent.width
-                            height: Theme.px(92)
-                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(1); color: Theme.rule }
-                            Column {
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.px(6)
-                                Label { text: modelData; size: 20; bold: true }
-                                Label { text: view.app.upgrades[modelData].from + " → " + view.app.upgrades[modelData].to; size: 16; muted: true }
-                            }
-                            MouseArea { anchors.fill: parent; onClicked: view.opened(modelData) }
-                            Button {
-                                objectName: "upgrade-button-" + modelData
-                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                text: view.app.isStaged("upgrade", modelData) ? "Upgrading" : "Upgrade"
-                                icon: view.app.isStaged("upgrade", modelData) ? "check" : ""
-                                emphasized: true
-                                onClicked: view.app.toggleUpgrade(modelData)
-                            }
-                        }
+                Label {
+                    visible: view.app.upgradeCount > 0
+                    text: view.app.upgradeCount + (view.app.upgradeCount === 1 ? " upgrade available" : " upgrades available"); size: 16; bold: true
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Row {
+                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.px(10)
+                    Button { id: upgradeAll; objectName: "upgrade-all"; visible: view.app.upgradeCount > 0; text: "Upgrade all"; primary: true; minHeight: 56; textSize: 18; onClicked: view.app.upgradeAll() }
+                    IconButton {
+                        objectName: "upgrades-view-toggle"
+                        visible: view.app.upgradeCount > 0
+                        icon: view.viewMode === "grid" ? "list" : "grid"
+                        name: view.viewMode === "grid" ? "Switch to list view" : "Switch to card view"
+                        onClicked: view.viewMode = view.viewMode === "grid" ? "list" : "grid"
                     }
                 }
-                Label { text: "Upgrade and Upgrade all add to the same list of changes as installs and removals."; size: 15; muted: true; width: parent.width }
+            }
+            ListView {
+                id: upgradeRows
+                visible: view.viewMode === "list"
+                anchors.top: upgradesHeading.bottom; anchors.topMargin: Theme.px(8)
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: upgradesNote.top
+                clip: true
+                model: visible ? upgradesTab.names : []
+                boundsBehavior: Flickable.StopAtBounds; flickDeceleration: 8000; maximumFlickVelocity: 5000; pixelAligned: true
+                onMovementEnded: Eink.clear("scroll")
+                delegate: Item {
+                    objectName: "upgrade-" + modelData
+                    width: upgradeRows.width
+                    height: Theme.px(92)
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(1); color: Theme.rule }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.px(6)
+                        Label { text: modelData; size: 20; bold: true }
+                        Label { text: view.app.upgrades[modelData].from + " → " + view.app.upgrades[modelData].to; size: 16; muted: true }
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: view.opened(modelData) }
+                    Button {
+                        objectName: "upgrade-button-" + modelData
+                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        text: view.app.isStaged("upgrade", modelData) ? "Upgrading" : "Upgrade"
+                        icon: view.app.isStaged("upgrade", modelData) ? "check" : ""
+                        emphasized: true
+                        onClicked: view.app.toggleUpgrade(modelData)
+                    }
+                }
+            }
+            ModGrid {
+                objectName: "upgrades-grid"
+                visible: view.viewMode === "grid"
+                anchors.top: upgradesHeading.bottom; anchors.topMargin: Theme.px(8)
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: upgradesNote.top
+                app: view.app
+                context: "upgrades"
+                items: upgradesTab.items
+                onOpened: function(name) { view.opened(name) }
+            }
+            Label {
+                id: upgradesNote
+                anchors.bottom: parent.bottom
+                text: "Upgrade and Upgrade all add to the same list of changes as installs and removals."; size: 15; muted: true; width: parent.width
             }
         }
     }

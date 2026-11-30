@@ -116,6 +116,7 @@ TestCase {
 
     function test_stagingARemovalOfAnInstalledMod() {
         var root = start({ "PackagesService.SimulateUninstall": { packages: ["koreader"], installFirst: false } })
+        findChild(root, "mods-view").viewMode = "list"    // rows: on this small stage koreader's card is below the edge
         click(root, "tab-installed")
         tryVerify(function() { var a = within(root, "installed-list", "action-koreader"); return a !== null && a.visible }, 3000)
         clickIn(root, "installed-list", "action-koreader")
@@ -453,6 +454,43 @@ TestCase {
         verify(findChild(root, "section-feed").visible)
         verify(!findChild(root, "section-developers").visible, "the Developers row steps aside")
         compare(findChild(root, "tab-discover") !== null, true)
+    }
+
+    // A mod that does not suit the tablet says why instead of offering to add it, in its card and its details; Installed and Upgrades
+    // have the cards/rows toggle too.
+    function test_incompatibleAndTheOtherTabsViews() {
+        var name = notInstalledFromFixture()
+        var overrides = {}
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", Qt.resolvedUrl("fixtures/demo.json"), false); xhr.send()
+        var list = JSON.parse(xhr.responseText).responses["PackagesService.GetPackages"].map(function(p) {
+            return p.name === name ? Object.assign({}, p, { compatible: false, incompatibleReason: "device" }) : p
+        })
+        var root = start({ "PackagesService.GetPackages": list, "PackagesService.GetReadmeContent": "", "PackagesService.GetPackageReleases": [] })
+        searchFor(root, name)
+        tryVerify(function() { var b = within(root, "discover-list", "incompatible-" + name); return b !== null && b.visible }, 3000, "the card says it is incompatible")
+        compare(app(root).incompatibleLabel(name), "Other models")
+        root.detailName = name
+        wait(300)
+        var details = findChild(root, "details-view")
+        verify(!findChild(details, "details-action").enabled, "Add is disabled")
+        verify(findChild(details, "details-compatibility").text.indexOf("Other models") >= 0)
+        root.detailName = ""
+        searchFor(root, "")
+
+        click(root, "tab-installed")
+        verify(findChild(root, "installed-view-toggle").visible)
+        var mods = findChild(root, "mods-view")
+        compare(mods.viewMode, "grid")
+        verify(findChild(root, "installed-list").columns !== undefined, "Installed as cards")
+        click(root, "installed-view-toggle")
+        compare(mods.viewMode, "list")
+        verify(findChild(root, "installed-list").visibleRows !== undefined, "Installed as rows")
+        click(root, "tab-upgrades")
+        verify(findChild(root, "upgrades-view-toggle").visible)
+        click(root, "upgrades-view-toggle")
+        compare(mods.viewMode, "grid", "the same choice everywhere")
+        verify(findChild(root, "upgrades-grid").visible)
     }
 
     // An installed mod shows Installed in Discover, as on the desktop; it is removed from the Installed tab.

@@ -10,6 +10,7 @@ Item {
     property bool starred: false
     // What the action button does: see ModActions.
     property string action: "add"
+    property string reason: ""
     property string version: ""
     signal opened()
     signal starToggled()
@@ -43,7 +44,7 @@ Item {
         id: buttons
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        name: row.name; action: row.action; starred: row.starred
+        name: row.name; action: row.action; starred: row.starred; reason: row.reason
         onStarToggled: row.starToggled()
         onActionClicked: row.actionClicked()
     }

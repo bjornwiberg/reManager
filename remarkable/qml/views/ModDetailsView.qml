@@ -72,6 +72,15 @@ Rectangle {
             return view.esc(entry) + (mine ? "" : " (will be installed)")
         }).join(", ")
     }
+    // Whether the mod suits this tablet, as the desktop says it (format.ts incompatibleReasonLabel, PackageDetailPanel's warning).
+    function compatibilityText() {
+        if (view.pkg.compatible === undefined) return ""
+        var installed = view.app.installed[view.name] !== undefined
+        if (view.pkg.compatible) return "Works on this tablet"
+        var reason = Format.incompatibleReasonLabel(view.pkg)
+        var mine = view.pkg.incompatibleReason === "device" ? view.app.deviceName : view.app.firmware ? "OS " + view.app.firmware : ""
+        return (installed ? "<b>Installed, but no longer compatible</b>: " + view.esc(reason) : "<b>" + view.esc(reason) + "</b>") + (mine ? " (this tablet: " + view.esc(mine) + ")" : "")
+    }
     function conflictsText() {
         return (view.pkg.conflicts || []).map(function(entry) {
             var name = baseName(entry)
@@ -135,10 +144,10 @@ Rectangle {
                 objectName: "details-action"
                 width: (parent.width - star.width - (donate.visible ? donate.width + parent.spacing : 0) - parent.spacing)
                 minHeight: 58; textSize: 18; emphasized: true
-                text: view.action === "add" || view.action === "conflicts" ? "Add" : view.action === "added" ? "Added" : view.action === "remove" ? "Remove"
+                text: view.action === "add" || view.action === "conflicts" || view.action === "incompatible" ? "Add" : view.action === "added" ? "Added" : view.action === "remove" ? "Remove"
                     : view.action === "removing" ? "Removing" : "Upgrading"
-                icon: view.action === "add" || view.action === "conflicts" ? "plus" : view.action === "remove" ? "trash" : "check"
-                enabled: view.action !== "conflicts"
+                icon: view.action === "add" || view.action === "conflicts" || view.action === "incompatible" ? "plus" : view.action === "remove" ? "trash" : "check"
+                enabled: view.action !== "conflicts" && view.action !== "incompatible"
                 onClicked: view.app.act(view.name)
             }
             Button {
@@ -203,6 +212,7 @@ Rectangle {
             // As the desktop's details column (PackageDetailPanel.tsx): models, dependencies, conflicts and categories, a line each.
             Repeater {
                 model: [
+                    { key: "compatibility", label: "Compatibility", text: view.compatibilityText() },
                     { key: "models", label: "Models", text: view.modelsText() },
                     { key: "dependencies", label: "Dependencies", text: view.dependenciesText() },
                     { key: "conflicts", label: "Conflicts", text: view.conflictsText() },

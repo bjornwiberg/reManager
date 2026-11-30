@@ -1,23 +1,25 @@
-# reManager on the tablet, as an AppLoad app. For the Vellum repository (packages/remanager-appload/VELBUILD): fill in the maintainer,
-# point source at a published release of scripts/remarkable/package.sh's tarball, and run scripts/update-checksums.sh there.
+# reManager on the tablet, as an AppLoad app. For the Vellum repository (packages/remanager-appload/VELBUILD), written as its own
+# recipes are (appload, koreader): upstream_author owns url, and readme, licence and sources come from the release tag appload-v$pkgver,
+# where scripts/remarkable/package.sh's tarballs are the release's assets. Before submitting: fill in the maintainer, publish the
+# release, and run the repository's scripts/update-checksums.sh.
 maintainer="[maintainer name] <[maintainer email]>"
 pkgname=remanager-appload
 pkgver=0.1.0
-pkgrel=10
-upstream_author="rmitchellscott"
+pkgrel=11
+upstream_author="bjornwiberg"
 category="utilities"
-pkgdesc="Browse, install, remove and upgrade mods on the tablet itself"
-url="https://github.com/bjornwiberg/reManager"
+pkgdesc="Browse, install, remove and upgrade mods on the tablet itself, without a computer"
+url="https://github.com/$upstream_author/reManager"
 arch="aarch64 armv7"
 license="GPL-3.0"
 # AppLoad pulls in qt-resource-rebuilder and xovi, and carries the OS compatibility (remarkable-os) itself.
 depends="appload"
-readmeurl="https://raw.githubusercontent.com/bjornwiberg/reManager/port/appload/docs/port/INSTALL.md"
-donateurl="https://ko-fi.com/rmitchellscott"
+readmeurl="https://raw.githubusercontent.com/$upstream_author/reManager/appload-v$pkgver/remarkable/README.md"
 
 source="
-remanager-appload-$pkgver-aarch64.tar.gz::https://github.com/bjornwiberg/reManager/releases/download/appload-v$pkgver/remanager-appload-aarch64.tar.gz
-remanager-appload-$pkgver-armv7.tar.gz::https://github.com/bjornwiberg/reManager/releases/download/appload-v$pkgver/remanager-appload-armv7.tar.gz
+remanager-appload-$pkgver-aarch64.tar.gz::https://github.com/$upstream_author/reManager/releases/download/appload-v$pkgver/remanager-appload-aarch64.tar.gz
+remanager-appload-$pkgver-armv7.tar.gz::https://github.com/$upstream_author/reManager/releases/download/appload-v$pkgver/remanager-appload-armv7.tar.gz
+LICENSE::https://raw.githubusercontent.com/$upstream_author/reManager/appload-v$pkgver/LICENSE
 "
 
 # One tarball per architecture (scripts/remarkable/package.sh out arm64|arm): Paper Pro and Paper Pro Move are aarch64, rM1 and rM2 armv7.

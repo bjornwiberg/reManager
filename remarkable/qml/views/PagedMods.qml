@@ -45,6 +45,7 @@ Item {
             meta: Format.formatCount(modelData.downloadsAll || 0) + " downloads · " + Format.relativeTime(Catalog.releasedSeconds(modelData))
             starred: list.app.isFavorite(modelData.name)
             action: list.app.actionFor(modelData.name, list.context)
+            reason: list.app.incompatibleLabel(modelData.name)
             onOpened: list.opened(modelData.name)
             onStarToggled: list.app.toggleFavorite(modelData.name)
             onActionClicked: list.app.act(modelData.name)

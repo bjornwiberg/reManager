@@ -1,6 +1,7 @@
 import QtQuick
 import "js/plan.mjs" as Plan
 import "lib/updates.mjs" as Updates
+import "lib/format.mjs" as Format
 
 // What the views show and do, kept in one place: loaded from the backend, updated from its events, and the staged plan.
 QtObject {
@@ -245,7 +246,14 @@ QtObject {
         if (isStaged("upgrade", name)) return "upgrading"
         if (installed[name] !== undefined) return context === "discover" ? "installed" : "remove"
         if (conflicts[name]) return "conflicts"
+        var pkg = packageNamed(name)
+        if (pkg && pkg.compatible === false) return "incompatible"
         return "add"
+    }
+    // Why a mod does not suit this tablet, as the desktop labels it ("Other models", "Needs OS 3.26 – 3.27"), or "".
+    function incompatibleLabel(name) {
+        var pkg = packageNamed(name)
+        return pkg && pkg.compatible === false ? Format.incompatibleReasonLabel(pkg) : ""
     }
     function act(name) {
         var action = actionFor(name)
