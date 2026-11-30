@@ -88,6 +88,10 @@ Install from the [App Store](https://apps.apple.com/app/id6812167832).
 
 Install from [Google Play](https://play.google.com/store/apps/details?id=io.scottlabs.reManager), or download the APK from [GitHub Releases](https://github.com/rmitchellscott/reManager/releases).
 
+### On the reMarkable itself (experimental)
+
+reManager can also run on the tablet as an [AppLoad](https://github.com/asivery/rm-appload) app, to browse, install, remove and upgrade mods without a computer. It is not in the Vellum index yet; see [docs/port/INSTALL.md](docs/port/INSTALL.md) to build and sideload it, and [docs/port](docs/port/README.md) for how it works.
+
 ## Screenshots
 
   <picture>

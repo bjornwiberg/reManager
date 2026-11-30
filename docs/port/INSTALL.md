@@ -32,10 +32,10 @@ The package is unsigned, which is why the install below needs `--allow-untrusted
 
 ### 2. Get SSH access to the tablet
 
-1. On the Paper Pro and Paper Pro Move, turn on developer mode, as reMarkable's support pages describe. **It factory-resets the tablet, so back up first.** The reMarkable 1 and 2 allow SSH without it.
-2. Connect the tablet with USB, or put it on the same Wi-Fi as the computer.
-3. Find the SSH password the tablet shows (on recent OS versions under Settings › Help › Copyrights and licenses).
-4. Check you can log in as root: `ssh root@10.11.99.1` over USB, or the tablet's Wi-Fi address.
+1. **Paper Pro and Paper Pro Move: turn on developer mode.** Settings › General › Paper Tablet › Software › Advanced › Developer mode ([reMarkable's documentation](https://developer.remarkable.com/documentation/developer-mode)). **It erases everything on the tablet**, so sync your documents to your reMarkable account first. The reMarkable 1 and 2 allow SSH without it.
+2. Find the SSH password under Settings › Help › Copyright and licenses, in the GPLv3 Compliance section. Write it down: if the interface ever fails to start, SSH is the way in.
+3. Connect the tablet to the computer with USB. (SSH over Wi-Fi is off by default on the Paper Pro; USB is simplest.)
+4. Log in as root: `ssh root@10.11.99.1`. Check the OS version while there: `cat /etc/version` prints a build number; the version is also in Settings › General › Paper Tablet › Software.
 
 ### 3. Install Vellum, if the tablet has none
 
@@ -76,12 +76,36 @@ If the AppLoad launcher does not appear, restart the interface:
 systemctl restart xochitl
 ```
 
-Open AppLoad on the tablet (see [AppLoad's README](https://github.com/asivery/rm-appload) for where it appears) and start **reManager**. From then on the tablet manages its own mods, and you can close the SSH session.
+On the tablet, open **AppLoad** from the sidebar in My files. If reManager is not listed, tap **Reload** (top right). Tap **reManager** to start it. To close it, tap Close, or swipe down about a centimetre from the middle of the top edge ([AppLoad's README](https://github.com/asivery/rm-appload)).
+
+From then on the tablet manages its own mods, and you can close the SSH session.
 
 ### Updating and removing
 
 - **Update:** after `git pull`, build again (step 1), then copy the new package over and run the same `vellum add --allow-untrusted …` (step 4). Until reManager is in the index, its Upgrades tab cannot offer updates to itself.
 - **Remove:** `vellum del remanager-appload`. AppLoad and your other mods stay.
+
+## Testing it on your own tablet
+
+The app has been tested on a simulated tablet in Docker, not yet on a real one. For a first try:
+
+- **Before:** sync your documents, write down the SSH password, and keep the computer and USB cable at hand. Turn off automatic OS updates (Settings, or reManager's System view) so an update does not turn the mods off mid-test.
+- **What to try:** the smoke test in [M5](M5-packaging.md#smoke-test-on-the-paper-pro-manual-not-done): opening the app, installing and removing a small mod (jq), an upgrade, a mod that rebuilds the hashtable (the interface restarts), Close, keep installing, sleep during a download, and turning the tablet to landscape.
+- **What to send back** when something is off: a photo of the screen, and over SSH:
+
+  ```sh
+  cat /run/remanager/backend.log                 # the backend's log, until the next reboot
+  cat /home/root/.config/reManager/appload-last-*.json 2>/dev/null   # the last operation and plan
+  vellum list -I                                 # what is installed
+  ```
+
+  The backend's log is in `/run`, so it is gone after a reboot; copy it first.
+
+### Backing out
+
+- **Remove the app:** `vellum del remanager-appload`. AppLoad and your other mods stay; `vellum del appload` removes AppLoad too.
+- **The interface does not come back** after an install or restart: log in over SSH and run `systemctl restart xochitl`. If it still fails, remove what you installed last with `vellum del <name>` and restart it again.
+- **No way in at all** (no interface, no SSH): reMarkable's recovery for the Paper Pro restores the tablet, as with any modification. This has not happened in testing, but it is why the SSH password matters.
 
 ## Once it is in the Vellum index
 
