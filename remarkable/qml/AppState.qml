@@ -210,12 +210,37 @@ QtObject {
     function clearPlan() { setPlan({ plan: Plan.clearAll(), error: "" }) }
     function answer(answerObject) { setPlan({ plan: Plan.answerQuestion(plan, answerObject), error: "" }) }
 
+    // Mods that cannot be added because they conflict with one installed or staged ({name: {conflictsWith, queued}}), as the desktop's
+    // ModsTab asks for them: the installed mods without those staged for removal, and the install request.
+    property var conflicts: ({})
+    property Timer conflictsTimer: Timer {
+        interval: 300
+        onTriggered: app.loadConflicts()
+    }
+    onInstalledChanged: conflictsTimer.restart()
+    onPlanChanged: conflictsTimer.restart()
+    function loadConflicts() {
+        if (!device || applying)
+            return
+        var remaining = {}
+        for (var name in installed)
+            if (plan.remove.indexOf(name) < 0) remaining[name] = installed[name]
+        call("PackagesService.GetPackageConflicts", [remaining, Plan.installRequest(plan), device, firmware], function(c) { conflicts = c || {} })
+    }
+    // "Conflicts with X, which is installed", or "", as the desktop words it.
+    function conflictText(name) {
+        var c = conflicts[name]
+        if (!c) return ""
+        return "Conflicts with " + c.conflictsWith + ", which is " + (c.queued ? "queued" : "installed")
+    }
+
     // The action a mod row offers for a mod in its current state.
     function actionFor(name) {
         if (isStaged("install", name)) return "added"
         if (isStaged("remove", name)) return "removing"
         if (isStaged("upgrade", name)) return "upgrading"
         if (installed[name] !== undefined) return "remove"
+        if (conflicts[name]) return "conflicts"
         return "add"
     }
     function act(name) {

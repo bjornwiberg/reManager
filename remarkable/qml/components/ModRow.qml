@@ -8,7 +8,8 @@ Item {
     property string description: ""
     property string meta: ""
     property bool starred: false
-    // What the action button does: "add", "added" (staged, tap to take out), "remove", "removing" (staged), "upgrade", "upgrading", "none".
+    // What the action button does: "add", "added" (staged, tap to take out), "remove", "removing" (staged), "upgrade", "upgrading", "none";
+    // "conflicts" shows that the mod cannot be added, with nothing to tap (its details say what it conflicts with).
     property string action: "add"
     property string version: ""
     signal opened()
@@ -56,6 +57,16 @@ Item {
             icon: row.action === "add" ? "plus" : "trash"
             name: (row.action === "add" ? "Stage install of " : "Stage removal of ") + row.name
             onClicked: row.actionClicked()
+        }
+        Rectangle {
+            objectName: "conflicts-" + row.name
+            visible: row.action === "conflicts"
+            width: conflictsLabel.implicitWidth + Theme.px(28)
+            height: Theme.px(40)
+            radius: Theme.px(8)
+            border.color: Theme.rule; border.width: Theme.px(1.5)
+            anchors.verticalCenter: parent.verticalCenter
+            Label { id: conflictsLabel; anchors.centerIn: parent; text: "Conflicts"; size: 15; color: Theme.body }
         }
         Button {
             objectName: "staged-" + row.name

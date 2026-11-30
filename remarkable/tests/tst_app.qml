@@ -323,6 +323,45 @@ TestCase {
         compare(flick.contentY, 0)
     }
 
+    // A mod that conflicts with an installed one shows Conflicts in its row instead of an add button, and its details say why and keep
+    // Add disabled; the details list models, dependencies, conflicts and categories as the desktop does.
+    function test_conflictsAndTheDesktopsDetails() {
+        var name = notInstalledFromFixture()
+        var conflicts = {}
+        conflicts[name] = { conflictsWith: "dock-buttons", queued: false }
+        var root = start({ "PackagesService.GetPackageConflicts": conflicts, "PackagesService.GetReadmeContent": "", "PackagesService.GetPackageReleases": [] })
+        tryVerify(function() { return fake.callsTo("PackagesService.GetPackageConflicts").length > 0 }, 3000, "conflicts are asked for")
+        var call = fake.callsTo("PackagesService.GetPackageConflicts")[0]
+        compare(call.args.length, 4, "installed, the install request, device, firmware")
+        searchFor(root, name)
+        tryVerify(function() { var c = within(root, "discover-list", "conflicts-" + name); return c !== null && c.visible }, 3000, "the row shows Conflicts")
+        verify(!within(root, "discover-list", "action-" + name).visible, "no add button")
+
+        root.detailName = name
+        wait(300)
+        var details = findChild(root, "details-view")
+        verify(!findChild(details, "details-action").enabled, "Add is disabled")
+        compare(findChild(details, "details-conflict-reason").text, "Conflicts with dock-buttons, which is installed")
+        var pkg = app(root).packageNamed(name)
+        if ((pkg.devices || []).length) verify(findChild(details, "details-models").text.indexOf("Models") >= 0)
+        if ((pkg.categories || []).length) verify(findChild(details, "details-categories").visible)
+        // A mod with conflicts lists them, and marks the installed ones.
+        var withConflicts = packages().filter(function(p) { return (p.conflicts || []).length > 0 })[0]
+        verify(withConflicts !== undefined, "a fixture mod with conflicts")
+        root.detailName = withConflicts.name
+        wait(300)
+        verify(findChild(details, "details-conflicts").text.indexOf(withConflicts.conflicts[0]) >= 0)
+        // Version constraints survive the styled text.
+        var constrained = packages().filter(function(p) { return (p.depends || []).some(function(d) { return d.indexOf("<") >= 0 }) })[0]
+        if (constrained) {
+            root.detailName = constrained.name
+            wait(300)
+            var lt = constrained.depends.filter(function(d) { return d.indexOf("<") >= 0 })[0]
+            verify(findChild(details, "details-dependencies").text.indexOf(lt.replace("<", "&lt;")) >= 0, "the constraint " + lt + " is shown")
+        }
+        verify(findChild(details, "project-qr").visible === !!withConflicts.url, "the project's QR button in the header")
+    }
+
     // A frontend that asks before the backend's own connect has finished gets no device; it asks again once the backend is connected.
     function test_asksForTheDeviceAgainOnceTheBackendIsConnected() {
         fake.install()

@@ -1,6 +1,7 @@
 import QtQuick
 import "../components"
 import "../js/markdown.mjs" as Markdown
+import "../js/catalog.mjs" as Catalog
 import "../lib/format.mjs" as Format
 
 // Mod details as a full screen with Back: actions, facts, project and donate links as QR codes, the README as paged text, and the
@@ -45,8 +46,65 @@ Rectangle {
         app.call("PackagesService.GetPackageReleases", [name], function(r) { releases = r || [] })
     }
 
+    function statusLabel(status) {
+        return ({ maintained: "Maintained", unmaintained: "Unmaintained", deprecated: "Deprecated" })[status] || status || "—"
+    }
+    // The lines are styled text, so a version constraint's < and > are escaped.
+    function esc(text) { return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+    function modelsText() {
+        var names = { rm1: "reMarkable 1", rm2: "reMarkable 2", rmpp: "Paper Pro", rmppmove: "Paper Pro Move", rmppure: "Paper Pure" }
+        var devices = view.pkg.devices || []
+        if (!devices.length) return ""
+        var text = devices.map(function(d) { return names[d] || d }).join(", ")
+        return view.app.device && devices.indexOf(view.app.device) < 0 ? text + " <b>(not this tablet)</b>" : text
+    }
+    function baseName(entry) { return String(entry).split(/[<>=~]/)[0] }
+    function dependenciesText() {
+        var mine = view.app.installed[view.name] !== undefined
+        return (view.pkg.depends || []).map(function(entry) {
+            var dep = baseName(entry)
+            var providers = view.app.packageNamed(dep) ? [] : view.app.packages.filter(function(p) { return (p.provides || []).indexOf(dep) >= 0 })
+            if (providers.length) {
+                var by = providers.filter(function(p) { return view.app.installed[p.name] !== undefined })[0]
+                return view.esc(entry) + " (" + (by ? by.name + ", installed" : providers.map(function(p) { return p.name }).join(" or ")) + ")"
+            }
+            if (view.app.installed[dep] !== undefined) return view.esc(entry) + " (installed)"
+            return view.esc(entry) + (mine ? "" : " (will be installed)")
+        }).join(", ")
+    }
+    function conflictsText() {
+        return (view.pkg.conflicts || []).map(function(entry) {
+            var name = baseName(entry)
+            return view.esc(entry) + (view.app.installed[name] !== undefined ? " <b>(installed)</b>" : "")
+        }).join(", ")
+    }
+
     // Back above the name; in landscape, beside it. The actions and Overview | Changelog share a line in landscape, and the facts too.
     Button { id: backButton; objectName: "details-back"; x: head.x; y: Theme.px(Theme.landscape ? 12 : 28); z: 1; text: "Back"; icon: "back"; onClicked: view.back() }
+    // The project's address on Back's line, to the right, with its QR code a tap away.
+    Row {
+        id: project
+        visible: !!view.pkg.url
+        z: 1
+        anchors.right: head.right
+        y: backButton.y
+        height: backButton.height
+        spacing: Theme.px(10)
+        Label {
+            objectName: "project-url"
+            anchors.verticalCenter: parent.verticalCenter
+            text: (view.pkg.url || "").replace(/^https?:\/\//, "")
+            size: 15; muted: true; elide: Text.ElideLeft; wrapMode: Text.NoWrap
+            width: Math.min(implicitWidth, head.width - backButton.width - qrButton.width - Theme.px(60))
+        }
+        Button {
+            id: qrButton
+            objectName: "project-qr"
+            anchors.verticalCenter: parent.verticalCenter
+            text: "QR"; icon: "qr"; textSize: 15
+            onClicked: view.showQr(view.name, view.pkg.url)
+        }
+    }
     Column {
         id: head
         x: Theme.px(Theme.gutter); y: Theme.landscape ? backButton.y : backButton.y + backButton.height + Theme.px(18)
@@ -55,13 +113,14 @@ Rectangle {
         Column {
             width: parent.width
             leftPadding: Theme.landscape ? backButton.width + Theme.px(24) : 0
+            rightPadding: Theme.landscape && project.visible ? project.width + Theme.px(24) : 0
             spacing: Theme.px(6)
             Row {
                 spacing: Theme.px(12)
                 Label { objectName: "details-name"; text: view.name; size: 40; bold: true }
                 Label { visible: !!view.pkg.upstreamAuthor; text: "by " + (view.pkg.upstreamAuthor || ""); size: 18; muted: true; anchors.baseline: parent.children[0].baseline }
             }
-            Label { text: view.pkg.description || ""; size: 19; color: Theme.body; width: parent.width - parent.leftPadding }
+            Label { text: view.pkg.description || ""; size: 19; color: Theme.body; width: parent.width - parent.leftPadding - parent.rightPadding }
         }
         Grid {
             id: controls
@@ -76,9 +135,10 @@ Rectangle {
                 objectName: "details-action"
                 width: (parent.width - star.width - (donate.visible ? donate.width + parent.spacing : 0) - parent.spacing)
                 minHeight: 58; textSize: 18; emphasized: true
-                text: view.action === "add" ? "Add" : view.action === "added" ? "Added" : view.action === "remove" ? "Remove"
+                text: view.action === "add" || view.action === "conflicts" ? "Add" : view.action === "added" ? "Added" : view.action === "remove" ? "Remove"
                     : view.action === "removing" ? "Removing" : "Upgrading"
-                icon: view.action === "add" ? "plus" : view.action === "remove" ? "trash" : "check"
+                icon: view.action === "add" || view.action === "conflicts" ? "plus" : view.action === "remove" ? "trash" : "check"
+                enabled: view.action !== "conflicts"
                 onClicked: view.app.act(view.name)
             }
             Button {
@@ -124,10 +184,10 @@ Rectangle {
                 columnSpacing: Theme.px(24)
                 Repeater {
                     model: [
-                        { label: "Version", value: view.pkg.version || view.app.installed[view.name] || "—" },
+                        { label: "Version", value: view.app.installed[view.name] || view.pkg.version || "—" },
                         { label: "Updated", value: view.pkg.released ? Format.formatDateFull(Date.parse(view.pkg.released) / 1000) : "—" },
-                        { label: "License", value: view.pkg.license || "—" },
-                        { label: "Status", value: view.pkg.status || "—" },
+                        { label: "License", value: view.pkg.license || "Unknown" },
+                        { label: "Status", value: view.statusLabel(view.pkg.status) },
                         { label: "Downloads", value: Format.formatCount(view.pkg.downloadsAll || 0) },
                         { label: "OS", value: Format.formatOsRange(view.pkg) || "any" }
                     ]
@@ -140,29 +200,28 @@ Rectangle {
                     }
                 }
             }
-            Label {
-                visible: (view.pkg.depends || []).length > 0
-                text: "Dependencies: " + (view.pkg.depends || []).map(function(d) { return d + (view.app.installed[d] !== undefined ? " (installed)" : "") }).join(", ")
-                size: 16; width: parent.width
+            // As the desktop's details column (PackageDetailPanel.tsx): models, dependencies, conflicts and categories, a line each.
+            Repeater {
+                model: [
+                    { key: "models", label: "Models", text: view.modelsText() },
+                    { key: "dependencies", label: "Dependencies", text: view.dependenciesText() },
+                    { key: "conflicts", label: "Conflicts", text: view.conflictsText() },
+                    { key: "categories", label: "Categories", text: (view.pkg.categories || []).map(Catalog.categoryLabel).join(", ") }
+                ]
+                delegate: Label {
+                    objectName: "details-" + modelData.key
+                    visible: modelData.text !== ""
+                    width: overview.width
+                    textFormat: Text.StyledText
+                    text: "<font color=\"" + Theme.muted + "\">" + modelData.label + "</font>&nbsp;&nbsp;" + modelData.text
+                    size: 16
+                }
             }
-            Rectangle {
-                visible: !!view.pkg.url
-                width: parent.width; height: Theme.px(80)
-                radius: Theme.px(12); border.color: Theme.ink; border.width: Theme.px(1.5)
-                Column {
-                    anchors.left: parent.left; anchors.leftMargin: Theme.px(18); anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - qrButton.width - Theme.px(48)
-                    spacing: Theme.px(4)
-                    Label { text: "PROJECT"; size: 14; bold: true }
-                    Label { objectName: "project-url"; text: (view.pkg.url || "").replace(/^https?:\/\//, ""); size: 17; font.family: "monospace"; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-                }
-                Button {
-                    id: qrButton
-                    objectName: "project-qr"
-                    anchors.right: parent.right; anchors.rightMargin: Theme.px(14); anchors.verticalCenter: parent.verticalCenter
-                    text: "Show QR"; icon: "qr"
-                    onClicked: view.showQr(view.name, view.pkg.url)
-                }
+            Label {
+                objectName: "details-conflict-reason"
+                visible: view.app.conflictText(view.name) !== ""
+                text: view.app.conflictText(view.name)
+                size: 16; bold: true; width: parent.width
             }
         }
         // The README, scrolling (ghosting cleared once a scroll stops); tapping a block with links shows the first as a QR code.
