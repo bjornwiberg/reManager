@@ -21,11 +21,17 @@ Item {
 
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(1); color: Theme.rule }
 
-    // A staged change is framed (the desktop colours it green; e-ink has the border), its content set in from the frame.
+    // A staged change is framed (the desktop colours it green; e-ink has the border): solid to be added or upgraded, dashed to be
+    // removed. Its content is set in from the frame.
     readonly property real inset: buttons.staged ? Theme.px(16) : 0
+    DashedFrame {
+        objectName: "removing-frame"
+        visible: row.action === "removing"
+        anchors.fill: parent; anchors.topMargin: Theme.px(4); anchors.bottomMargin: Theme.px(4)
+    }
     Rectangle {
         objectName: "staged-frame"
-        visible: buttons.staged
+        visible: buttons.staged && row.action !== "removing"
         anchors.fill: parent; anchors.topMargin: Theme.px(4); anchors.bottomMargin: Theme.px(4)
         radius: Theme.px(10); color: "transparent"
         border.color: Theme.ink; border.width: Theme.px(2.5)

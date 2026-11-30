@@ -121,6 +121,10 @@ TestCase {
         tryVerify(function() { var a = within(root, "installed-list", "action-koreader"); return a !== null && a.visible }, 3000)
         clickIn(root, "installed-list", "action-koreader")
         tryCompare(findChild(root, "changes-detail"), "text", "1 removal", 3000)
+        // A removal is framed dashed, where an install or upgrade is framed solid.
+        var row = within(root, "installed-list", "mod-koreader")
+        verify(findChild(row, "removing-frame").visible, "dashed")
+        verify(!findChild(row, "staged-frame").visible, "not solid")
         compare(app(root).plan.remove, ["koreader"])
     }
 
@@ -571,6 +575,37 @@ TestCase {
         tryVerify(function() { return app(root).planCount === 0 }, 2000)
         verify(!findChild(root, "clear-all").enabled, "Clear all is off with nothing staged")
         verify(!findChild(root, "review-apply").enabled)
+    }
+
+    // reManager does not remove itself: no remove action on its card or in its details (removal is over SSH), and changes that would
+    // take it out with something it needs cannot be applied.
+    function test_reManagerDoesNotRemoveItself() {
+        var installed = { "remanager-appload": "1.0.0-r0", "appload": "0.6.0-r2", "xovi": "0.2.4" }
+        var root = start({
+            "PackagesService.GetInstalledPackagesWithVersions": installed,
+            "Backend.LocalPackageInfo": { name: "remanager-appload", version: "1.0.0-r0", description: "", webpage: "", license: "GPL-3.0", size: "16 MiB", depends: ["appload"] },
+            "PackagesService.SimulateUninstall": { packages: ["appload", "remanager-appload"] },
+            "PackagesService.GetPackageReleases": []
+        })
+        var state = app(root)
+        tryVerify(function() { return state.installed["remanager-appload"] !== undefined }, 3000)
+        compare(state.actionFor("remanager-appload"), "self")
+        findChild(root, "mods-view").viewMode = "list"
+        click(root, "tab-installed")
+        tryVerify(function() { var b = within(root, "installed-list", "self-remanager-appload"); return b !== null && b.visible }, 3000, "its card says This app")
+        compare(within(root, "installed-list", "action-remanager-appload").visible, false, "no trash icon")
+        root.detailName = "remanager-appload"
+        wait(300)
+        var details = findChild(root, "details-view")
+        verify(!findChild(details, "details-action").visible, "no Remove in its details")
+        verify(findChild(details, "details-self").text.indexOf("vellum del remanager-appload") >= 0)
+        root.detailName = ""
+        // Removing appload would take reManager with it: not applied.
+        state.toggleRemoval("appload")
+        tryVerify(function() { return state.resolution.impliedRemovals.indexOf("remanager-appload") >= 0 }, 3000)
+        verify(state.removesSelf)
+        verify(!state.canApply, "Apply is off")
+        verify(state.planDetail.indexOf("remove reManager itself") >= 0)
     }
 
     // A frontend that asks before the backend's own connect has finished gets no device; it asks again once the backend is connected.

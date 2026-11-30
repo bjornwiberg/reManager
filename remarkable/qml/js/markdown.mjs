@@ -1,7 +1,9 @@
 // README text for e-ink: the catalog's Markdown as plain blocks. Headings, paragraphs, lists and code keep their structure; links become
-// their text (kept in links, for a QR code); images and badges become their alt text in brackets; HTML and emphasis markers go.
+// their text (kept in links, for a QR code); HTML and emphasis markers go. A paragraph of images and badges only becomes an images block,
+// shown as pictures (the tablet's Qt loads them, SVG included); an image inside text becomes its alt text in brackets.
 //
-// toBlocks(markdown) returns [{kind: "heading"|"paragraph"|"list"|"code", level, text, items, links}].
+// toBlocks(markdown, base) returns [{kind: "heading"|"paragraph"|"list"|"code"|"images", level, text, items, links}]; an images block's
+// items are [{src, alt, link}], src resolved against base (the README's own URL) when relative.
 
 function cleanInline(text) {
     var links = []
@@ -29,7 +31,33 @@ function cleanInline(text) {
     return { text: out.replace(/\s+/g, " ").trim(), links: links }
 }
 
-export function toBlocks(markdown) {
+// The images of a paragraph made only of images and badges (Markdown or <img>, linked or not), or null.
+var IMAGE_TOKEN = /\[!\[([^\]]*)\]\(([^)\s]*)[^)]*\)\]\(([^)\s]*)[^)]*\)|!\[([^\]]*)\]\(([^)\s]*)[^)]*\)|<a[^>]*href="([^"]*)"[^>]*>\s*<img([^>]*)>\s*<\/a>|<img([^>]*)>/gi
+function attr(tag, name) {
+    var m = (tag || "").match(new RegExp(name + "=\"([^\"]*)\"", "i"))
+    return m ? m[1] : ""
+}
+function resolve(src, base) {
+    if (!src || /^[a-z]+:/i.test(src) || !base) return src
+    if (src.charAt(0) === "/") return base.replace(/^(https?:\/\/[^/]+).*$/, "$1") + src
+    return base.replace(/[^/]*$/, "") + src.replace(/^\.\//, "")
+}
+function imagesOnly(text, base) {
+    var rest = text.replace(IMAGE_TOKEN, "").replace(/<\/?(p|div|span|a|br)[^>]*>/gi, "").replace(/&nbsp;/g, "").trim()
+    if (rest) return null
+    var items = [], m
+    IMAGE_TOKEN.lastIndex = 0
+    while ((m = IMAGE_TOKEN.exec(text)) !== null) {
+        if (m[2] !== undefined) items.push({ alt: m[1], src: m[2], link: m[3] })
+        else if (m[5] !== undefined) items.push({ alt: m[4], src: m[5], link: "" })
+        else if (m[6] !== undefined) items.push({ alt: attr(m[7], "alt"), src: attr(m[7], "src"), link: m[6] })
+        else items.push({ alt: attr(m[8], "alt"), src: attr(m[8], "src"), link: "" })
+    }
+    items = items.filter(function (i) { return i.src }).map(function (i) { return { alt: i.alt, src: resolve(i.src, base), link: i.link } })
+    return items.length ? items : null
+}
+
+export function toBlocks(markdown, base) {
     var lines = String(markdown || "").replace(/\r\n?/g, "\n").replace(/<!--[\s\S]*?-->/g, "").split("\n")
     var blocks = []
     var paragraph = []
@@ -37,6 +65,12 @@ export function toBlocks(markdown) {
 
     function flushParagraph() {
         if (!paragraph.length) return
+        var images = imagesOnly(paragraph.join(" "), base)
+        if (images) {
+            blocks.push({ kind: "images", items: images, links: images.filter(function (i) { return i.link }).map(function (i) { return { text: i.alt || i.link, url: i.link } }) })
+            paragraph = []
+            return
+        }
         var c = cleanInline(paragraph.join(" "))
         if (c.text) blocks.push({ kind: "paragraph", text: c.text, links: c.links })
         paragraph = []

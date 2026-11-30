@@ -36,6 +36,8 @@ Rectangle {
                 { key: "install", title: "Install", names: view.app.plan.install }
             ]
             delegate: Column {
+                id: group
+                readonly property string key: modelData.key
                 visible: modelData.names.length > 0
                 width: content.width
                 spacing: Theme.px(6)
@@ -46,7 +48,10 @@ Rectangle {
                         objectName: "requested-" + modelData
                         width: content.width; height: Theme.px(80)
                         radius: Theme.px(12); color: Theme.paper
-                        border.color: Theme.ink; border.width: Theme.px(2.5)
+                        // Solid to be added or upgraded, dashed to be removed, as the cards.
+                        border.color: Theme.ink; border.width: removal ? 0 : Theme.px(2.5)
+                        readonly property bool removal: group.key === "remove"
+                        DashedFrame { visible: parent.removal; anchors.fill: parent; radius: Theme.px(12) }
                         Label { text: modelData; size: 20; bold: true; anchors.left: parent.left; anchors.leftMargin: Theme.px(20); anchors.verticalCenter: parent.verticalCenter }
                         IconButton {
                             objectName: "take-out-" + modelData

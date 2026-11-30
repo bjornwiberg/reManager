@@ -25,13 +25,20 @@ Rectangle {
     color: Theme.paper
 
     MouseArea { anchors.fill: parent; onClicked: card.opened() }
-    // A staged change is framed twice (the desktop colours it green; e-ink has the border).
+    // A staged change is framed twice (the desktop colours it green; e-ink has the border): solid to be added or upgraded, dashed to be
+    // removed.
     Rectangle {
         objectName: "staged-frame"
-        visible: actions.staged
+        visible: actions.staged && card.action !== "removing"
         anchors.fill: parent; anchors.margins: Theme.px(5)
         radius: Theme.px(8); color: "transparent"
         border.color: Theme.ink; border.width: Theme.px(2.5)
+    }
+    DashedFrame {
+        objectName: "removing-frame"
+        visible: card.action === "removing"
+        anchors.fill: parent; anchors.margins: Theme.px(5)
+        radius: Theme.px(8)
     }
     // A mod that does not suit the tablet is dimmed, its reason beside the star.
     Item {

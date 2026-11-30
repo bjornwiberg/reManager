@@ -31,13 +31,13 @@ Row {
     }
     Rectangle {
         objectName: actions.action + "-" + actions.name
-        visible: actions.action === "conflicts" || actions.action === "installed" || actions.action === "incompatible"
+        visible: actions.action === "conflicts" || actions.action === "installed" || actions.action === "incompatible" || actions.action === "self"
         width: badgeLabel.implicitWidth + Theme.px(28)
         height: Theme.px(40)
         radius: Theme.px(8)
         border.color: Theme.rule; border.width: Theme.px(1.5)
         anchors.verticalCenter: parent.verticalCenter
-        Label { id: badgeLabel; anchors.centerIn: parent; text: actions.action === "installed" ? "Installed" : actions.action === "incompatible" ? (actions.reason || "Incompatible") : "Conflicts"; size: 15; color: Theme.body }
+        Label { id: badgeLabel; anchors.centerIn: parent; text: actions.action === "installed" ? "Installed" : actions.action === "self" ? "This app" : actions.action === "incompatible" ? (actions.reason || "Incompatible") : "Conflicts"; size: 15; color: Theme.body }
     }
     IconButton {
         objectName: "staged-" + actions.name

@@ -76,8 +76,12 @@ QtObject {
         impliedRemovals: removalResolution ? removalResolution.implied : []
     })
     readonly property int planCount: Plan.count(plan)
-    readonly property string planDetail: Plan.detail(plan, resolution)
-    readonly property bool canApply: planCount > 0 && !applying && !solving && !resolution.conflict && resolution.questions.length === 0
+    // reManager does not remove itself: that is done over SSH (vellum del remanager-appload). Its own removal is not offered, and
+    // changes that would take it out with something it needs (appload, xovi…) cannot be applied.
+    readonly property string selfName: "remanager-appload"
+    readonly property bool removesSelf: plan.remove.indexOf(selfName) >= 0 || resolution.impliedRemovals.indexOf(selfName) >= 0
+    readonly property string planDetail: removesSelf ? "These changes would remove reManager itself; remove it over SSH instead" : Plan.detail(plan, resolution)
+    readonly property bool canApply: planCount > 0 && !applying && !solving && !resolution.conflict && resolution.questions.length === 0 && !removesSelf
     readonly property int upgradeCount: Object.keys(upgrades || {}).length
     readonly property int installedCount: Object.keys(installed || {}).length
     readonly property bool autoUpdatesOn: !!(updateService && updateService.enabled)
@@ -273,6 +277,7 @@ QtObject {
         if (isStaged("install", name)) return "added"
         if (isStaged("remove", name)) return "removing"
         if (isStaged("upgrade", name)) return "upgrading"
+        if (name === selfName && installed[name] !== undefined) return "self"
         if (installed[name] !== undefined) return context === "discover" ? "installed" : "remove"
         if (conflicts[name]) return "conflicts"
         var pkg = packageNamed(name)

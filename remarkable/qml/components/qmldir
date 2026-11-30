@@ -20,3 +20,4 @@ DeveloperCard 1.0 DeveloperCard.qml
 Menu 1.0 Menu.qml
 IncompatibleToggle 1.0 IncompatibleToggle.qml
 StatusRow 1.0 StatusRow.qml
+DashedFrame 1.0 DashedFrame.qml

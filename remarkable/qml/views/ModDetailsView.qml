@@ -48,7 +48,7 @@ Rectangle {
         if (url) {
             readmeState = "loading"
             app.call("PackagesService.GetReadmeContent", [url], function(text) {
-                readme = Markdown.toBlocks(text || "")
+                readme = Markdown.toBlocks(text || "", url)
                 readmeState = readme.length ? "" : "none"
             }, function() { readmeState = "failed" })
         } else if (name === "remanager-appload") {
@@ -171,6 +171,8 @@ Rectangle {
                     : view.action === "removing" ? "Don't remove" : "Don't upgrade"
                 icon: view.action === "add" || view.action === "conflicts" || view.action === "incompatible" ? "plus" : view.action === "remove" ? "trash" : "close"
                 enabled: view.action !== "conflicts" && view.action !== "incompatible"
+                // reManager itself: removed over SSH only (its details say so below).
+                visible: view.action !== "self"
                 onClicked: view.app.act(view.name)
             }
             Button {
@@ -256,6 +258,13 @@ Rectangle {
                 }
             }
             Label {
+                objectName: "details-self"
+                visible: view.action === "self"
+                textFormat: Text.StyledText
+                text: "This is reManager itself, so it is not removed from here. To remove it, run <b>vellum del remanager-appload</b> over SSH."
+                size: 16; width: parent.width
+            }
+            Label {
                 objectName: "details-not-in-catalog"
                 visible: !view.inCatalog && view.app.installed[view.name] !== undefined
                 text: "Not in the Vellum catalog (sideloaded, or no longer listed), so this is what Vellum has installed."
@@ -304,11 +313,42 @@ Rectangle {
                         model: view.readme || []
                         delegate: Item {
                             width: parent.width
-                            height: block.implicitHeight
+                            height: modelData.kind === "images" ? pictures.height : block.implicitHeight
+                            // Images and badges, as pictures (badges small, in a row; other images the width of the text at most). One
+                            // that does not load (offline, or a format the tablet cannot read) shows its alt text.
+                            Flow {
+                                id: pictures
+                                objectName: "readme-images"
+                                visible: modelData.kind === "images"
+                                width: parent.width
+                                spacing: Theme.px(8)
+                                Repeater {
+                                    model: modelData.kind === "images" ? modelData.items : []
+                                    delegate: Item {
+                                        readonly property bool badge: /shields\.io|badge|\.svg(\?|$)/i.test(modelData.src)
+                                        readonly property bool failed: picture.status === Image.Error
+                                        width: failed ? alt.implicitWidth : picture.width
+                                        height: failed ? alt.implicitHeight : picture.height
+                                        Image {
+                                            id: picture
+                                            visible: !parent.failed
+                                            source: modelData.src
+                                            asynchronous: true
+                                            fillMode: Image.PreserveAspectFit
+                                            readonly property real ratio: sourceSize.height > 0 ? sourceSize.width / sourceSize.height : 4
+                                            height: parent.badge ? Theme.px(26) : Math.min(Theme.px(560), pictures.width / ratio)
+                                            width: parent.badge ? height * ratio : Math.min(pictures.width, height * ratio)
+                                            sourceSize.height: parent.badge ? Theme.px(26) * 2 : 0
+                                        }
+                                        Label { id: alt; visible: parent.failed; text: "[" + (modelData.alt || "image") + "]"; size: 15; muted: true }
+                                    }
+                                }
+                            }
                             Label {
                                 id: block
+                                visible: modelData.kind !== "images"
                                 width: parent.width
-                                text: modelData.kind === "list" ? modelData.items.map(function(i) { return "•  " + i }).join("\n") : modelData.text
+                                text: modelData.kind === "list" ? modelData.items.map(function(i) { return "•  " + i }).join("\n") : (modelData.text || "")
                                 size: modelData.kind === "heading" ? (modelData.level <= 1 ? 24 : 20) : 17
                                 bold: modelData.kind === "heading"
                                 color: modelData.kind === "heading" ? Theme.ink : Theme.body

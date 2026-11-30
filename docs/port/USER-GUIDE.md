@@ -56,7 +56,9 @@ Each mod shows its name, category, description, developer, downloads and age, a 
 |---|---|---|
 | **+** | not installed | stages an install |
 | **Installed** | installed (in Discover) | — (remove it from Installed) |
-| **✕**, framed card | staged | takes it out of the changes |
+| **This app** | reManager itself | — (removed over SSH only) |
+| **✕**, solid inner frame | staged to be installed or upgraded | takes it out of the changes |
+| **✕**, dashed inner frame | staged to be removed | takes it out of the changes |
 | **Conflicts** | conflicts with a mod installed or staged | — (its details say which) |
 | **Other models**, **Needs OS 3.29** | does not suit this tablet | — |
 
@@ -85,7 +87,7 @@ A mod that is installed but **not in the catalog** (sideloaded, as reManager its
 
 Changes are staged first and applied together, as in reManager on a computer.
 
-1. **Stage**: tap **+** (install), the trash icon in Installed (remove), or **Upgrade** in Upgrades. A staged mod shows **✕** and a framed card or row; tap ✕ to take it out again.
+1. **Stage**: tap **+** (install), the trash icon in Installed (remove), or **Upgrade** in Upgrades. A staged mod shows **✕** and an inner frame, solid for an install or upgrade and dashed for a removal; tap ✕ to take it out again.
 2. reManager works out what Vellum would do: mods added automatically (dependencies), questions to answer (which of several alternatives to install, optional companions), and conflicts. The bar at the bottom says how many changes there are and what they are.
 3. **Show** opens the list to review: each requested change framed, with ✕ to take it out; what is added automatically; questions; conflicts; **Clear all** and **Apply**. Or tap **Apply** in the bar straight away.
 4. **Applying** shows each mod's progress. Some mods ask a question while installing, such as how to start the interface after rebuilding the hashtable; answer it, or close the app and the default answer is used. **Stop** cancels the current step and skips the rest; what finished stays applied.
@@ -154,4 +156,4 @@ Keep automatic OS updates off (System › Automatic OS updates › Turn off) to 
 - **Discover is empty**: check Wi-Fi and tap the refresh button beside the search field.
 - **Something failed**: the result banner and the Applying screen say what. Over SSH, `/run/remanager/backend.log` (until the next reboot) and `/home/root/.config/reManager/logs/` have details.
 - **The interface does not come back after an install**: over SSH, `systemctl restart xochitl`; if it still fails, remove the last mod you installed with `vellum del <name>`.
-- **Remove reManager**: `vellum del remanager-appload`, or the trash icon on its card in Installed. AppLoad and your other mods stay.
+- **Remove reManager**: over SSH, `vellum del remanager-appload`. reManager does not remove itself: its card says **This app**, and changes that would take it out with something it needs (AppLoad, xovi) cannot be applied. AppLoad and your other mods stay.
