@@ -435,6 +435,26 @@ TestCase {
         compare(mods.devView, "all", "back to All developers")
     }
 
+    // Following a developer: their mods first released since show in "From developers you follow", Discover counts them, and the
+    // Developers row steps aside. (The feed's shared code used Array.flatMap, which the tablet's Qt lacks: it never showed there.)
+    function test_followFeed() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", Qt.resolvedUrl("fixtures/demo.json"), false); xhr.send()
+        var r = JSON.parse(xhr.responseText).responses
+        var installed = r["PackagesService.GetInstalledPackagesWithVersions"]
+        var fresh = r["PackagesService.GetPackages"].filter(function(p) { return p.compatible && !p.hidden && p.firstReleased && installed[p.name] === undefined })
+            .sort(function(a, b) { return b.firstReleased.localeCompare(a.firstReleased) })
+        var dev = fresh[0].upstreamAuthor
+        var followedAt = new Date(Date.parse(fresh[0].firstReleased) - 86400000).toISOString()
+        var root = start({ "PackagesService.GetFollows": [{ name: dev, followedAt: followedAt, seen: [] }] })
+        var mods = findChild(root, "mods-view")
+        tryVerify(function() { return mods.feed.length > 0 }, 3000, "the feed fills")
+        verify(mods.feed.every(function(p) { return p.upstreamAuthor === dev && p.firstReleased > followedAt }))
+        verify(findChild(root, "section-feed").visible)
+        verify(!findChild(root, "section-developers").visible, "the Developers row steps aside")
+        compare(findChild(root, "tab-discover") !== null, true)
+    }
+
     // An installed mod shows Installed in Discover, as on the desktop; it is removed from the Installed tab.
     function test_installedShowsInstalledInDiscover() {
         var root = start({})

@@ -14,5 +14,12 @@ for module in version search updates format followFeed modsStatus errorMessages 
 	"$esbuild" "frontend/src/lib/$module.ts" --bundle --format=esm --target=es2017 \
 		--alias:@=./frontend/src --alias:@bindings=./frontend/bindings \
 		--legal-comments=none --log-level=warning --outfile="$out/$module.mjs"
+	# The tablet's Qt (6.10) has no Array.flat or flatMap, and esbuild leaves library calls as they are; the shared TypeScript stays as
+	# it is, and the module gets a local helper instead (not a change to Array.prototype: this runs in xochitl's own engine).
+	if grep -q '\.flatMap(' "$out/$module.mjs"; then
+		perl -0pi -e 's/\b([A-Za-z_\$][\w\$]*)\.flatMap\(/__flatMap($1, /g' "$out/$module.mjs"
+		printf 'function __flatMap(list, f) { return Array.prototype.concat.apply([], Array.prototype.map.call(list, f)); }\n' | cat - "$out/$module.mjs" > "$out/$module.mjs.tmp" && mv "$out/$module.mjs.tmp" "$out/$module.mjs"
+		if grep -q '\.flatMap(' "$out/$module.mjs"; then echo "gen-qml-lib: $module.mjs calls flatMap on something other than a name" >&2; exit 1; fi
+	fi
 done
 echo "generated $(ls "$out"/*.mjs | wc -l | tr -d ' ') modules in $out"

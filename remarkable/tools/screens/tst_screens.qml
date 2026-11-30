@@ -76,6 +76,30 @@ Item {
             shot(root, data.tag + "-6-qr.png")
         }
 
+        // Following a developer: their mods released since show in "From developers you follow", and Discover counts them.
+        function test_follow() {
+            var xhr = new XMLHttpRequest()
+            xhr.open("GET", Qt.resolvedUrl("../../tests/fixtures/demo.json"), false); xhr.send()
+            var r = JSON.parse(xhr.responseText).responses
+            var installed = r["PackagesService.GetInstalledPackagesWithVersions"]
+            var fresh = r["PackagesService.GetPackages"].filter(function(p) { return p.compatible && !p.hidden && p.firstReleased && installed[p.name] === undefined })
+                .sort(function(a, b) { return b.firstReleased.localeCompare(a.firstReleased) })
+            // Followed the day before that developer's newest mod came out.
+            var dev = fresh[0].upstreamAuthor
+            var followedAt = new Date(Date.parse(fresh.filter(function(p) { return p.upstreamAuthor === dev }).slice(-1)[0].firstReleased) - 86400000).toISOString()
+            fake.install()
+            fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
+                "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
+                "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
+                "PackagesService.GetFollows": [{ name: dev, followedAt: followedAt, seen: [] }]
+            })
+            var root = createTemporaryObject(mainComponent, stage)
+            fake.sayHello(0)
+            tryVerify(function() { return findChild(root, "mods-view").app.packages.length > 0 }, 3000)
+            tryVerify(function() { return findChild(root, "mods-view").feed.length > 0 }, 3000)
+            shot(root, "follow-overview.png")
+        }
+
         function test_screens() {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {

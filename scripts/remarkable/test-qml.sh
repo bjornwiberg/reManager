@@ -12,6 +12,13 @@ if grep -rnE '\bAccessible\.' remarkable/qml --include='*.qml' | grep -v '^remar
 	echo "test-qml: the tablet's Qt has no Accessible attached properties (built without accessibility); remove them" >&2
 	exit 1
 fi
+# Library functions the tablet's JavaScript engine (Qt 6.10) does not have; the Qt here runs them, so only a look at the code finds them.
+# gen-qml-lib.sh replaces flatMap in the generated modules.
+if grep -rnE '\.(flat|flatMap|at|findLast|findLastIndex|toSorted|toReversed|replaceAll|matchAll|trimStart|trimEnd)\(|Object\.(fromEntries|hasOwn)\(|Promise\.allSettled|structuredClone' \
+		remarkable/qml --include='*.qml' --include='*.mjs'; then
+	echo "test-qml: the tablet's Qt 6.10 lacks the functions above" >&2
+	exit 1
+fi
 # The files tst_load compiles.
 (cd remarkable && find qml -name '*.qml' -not -path 'qml/lib/*' | sort | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))') > remarkable/tests/qml-files.json
 image=remanager-qml-test

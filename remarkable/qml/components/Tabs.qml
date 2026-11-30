@@ -41,7 +41,7 @@ Item {
                         border.color: Theme.ink
                         border.width: Theme.px(1.5)
                         anchors.verticalCenter: parent.verticalCenter
-                        Text { id: count; anchors.centerIn: parent; text: modelData.count === undefined ? "" : modelData.count; font.pixelSize: Theme.px(14); font.weight: Font.Bold; color: Theme.ink }
+                        Text { id: count; anchors.centerIn: parent; text: modelData.count === undefined ? "" : modelData.count; font.pixelSize: Theme.px(14); font.weight: Font.Bold; font.family: "monospace"; color: Theme.ink }
                     }
                 }
                 Rectangle { visible: chosen; anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(5); color: Theme.ink }
