@@ -3,7 +3,7 @@ import "../components"
 import "../js/catalog.mjs" as Catalog
 import "../lib/format.mjs" as Format
 
-// The mods, scrolling. Every row is built (a few hundred at most), and the panel's ghosting is cleared once a scroll stops (Eink).
+// The mods, scrolling; the panel's ghosting is cleared once a scroll stops (Eink).
 // For e-ink: no overshoot at the ends, and a flick that stops soon, so the panel redraws as little as it can.
 Item {
     id: list
@@ -18,17 +18,18 @@ Item {
     // How many rows fit at once, for the layout checks.
     readonly property int visibleRows: Math.floor(flick.height / rowHeight)
     property alias flickable: flick
-    onItemsChanged: flick.contentY = 0
+    onItemsChanged: flick.positionViewAtBeginning()
 
     Rectangle { width: parent.width; height: Theme.px(1.5); color: Theme.ink; visible: list.items.length > 0 }
-    Flickable {
+    // Rows are created as they come on screen (a ListView), so opening a long list costs only the rows in view.
+    ListView {
         id: flick
         objectName: "mod-list-flickable"
         anchors.fill: parent
         anchors.topMargin: Theme.px(1.5)
         clip: true
-        contentWidth: width
-        contentHeight: rows.height
+        model: list.visible ? list.items : []
+        cacheBuffer: Math.max(0, Math.round(height / 2))
         boundsBehavior: Flickable.StopAtBounds
         flickDeceleration: 8000
         maximumFlickVelocity: 5000
@@ -37,23 +38,16 @@ Item {
         // The list takes the presses on it, so it ends typing itself: a scroll, or a tap on a part with no control.
         onMovementStarted: Keyboard.hide()
         TapHandler { onTapped: Keyboard.hide() }
-        Column {
-            id: rows
+        delegate: ModRow {
             width: flick.width
-            Repeater {
-                model: list.items
-                delegate: ModRow {
-                    width: rows.width
-                    name: modelData.name
-                    description: modelData.description || ""
-                    meta: Format.formatCount(modelData.downloadsAll || 0) + " downloads · " + Format.relativeTime(Catalog.releasedSeconds(modelData))
-                    starred: list.app.isFavorite(modelData.name)
-                    action: list.app.actionFor(modelData.name, list.context)
-                    onOpened: list.opened(modelData.name)
-                    onStarToggled: list.app.toggleFavorite(modelData.name)
-                    onActionClicked: list.app.act(modelData.name)
-                }
-            }
+            name: modelData.name
+            description: modelData.description || ""
+            meta: Format.formatCount(modelData.downloadsAll || 0) + " downloads · " + Format.relativeTime(Catalog.releasedSeconds(modelData))
+            starred: list.app.isFavorite(modelData.name)
+            action: list.app.actionFor(modelData.name, list.context)
+            onOpened: list.opened(modelData.name)
+            onStarToggled: list.app.toggleFavorite(modelData.name)
+            onActionClicked: list.app.act(modelData.name)
         }
     }
     Label {

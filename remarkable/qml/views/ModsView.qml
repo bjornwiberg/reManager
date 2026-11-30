@@ -226,18 +226,18 @@ Item {
                 }
             }
 
-            Loader {
+            // The three ways to show a filtered list stay; the one not shown has no model, so it costs nothing (switching a Loader made
+            // the old view build rows for the new list while it was being thrown away).
+            Item {
                 id: listing
                 visible: view.filtered
-                active: view.filtered
                 anchors.top: heading.bottom; anchors.topMargin: Theme.px(8)
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                sourceComponent: view.devView === "all" ? developerGrid : view.viewMode === "grid" ? cardGrid : rowList
-            }
-            Component {
-                id: rowList
+                readonly property string shown: !view.filtered ? "" : view.devView === "all" ? "developers" : view.viewMode === "grid" ? "cards" : "rows"
                 PagedMods {
-                    objectName: "discover-list"
+                    anchors.fill: parent
+                    visible: listing.shown === "rows"
+                    objectName: visible ? "discover-list" : ""
                     app: view.app
                     context: "discover"
                     items: view.items
@@ -246,76 +246,78 @@ Item {
                              : view.app.catalogLoading ? "Loading the catalog…" : "No mods here."
                     onOpened: function(name) { view.opened(name) }
                 }
-            }
-            Component {
-                id: cardGrid
-                Flickable {
-                    id: gridFlick
-                    objectName: "discover-list"
+                // Cards and developers are created as they come on screen (GridView), so opening a long list costs only what is in view.
+                GridView {
+                    id: gridView
+                    anchors.fill: parent
+                    visible: listing.shown === "cards"
+                    objectName: visible ? "discover-list" : ""
                     readonly property int columns: width / Theme.u >= 600 ? 2 : 1
-                    readonly property var items: view.items
-                    onItemsChanged: contentY = 0
+                    readonly property real gap: Theme.px(14)
+                    readonly property var items: visible ? view.items : []
+                    onItemsChanged: positionViewAtBeginning()
                     clip: true
-                    contentWidth: width; contentHeight: grid.height + Theme.px(12)
+                    model: items
+                    cellWidth: Math.floor(width / columns)
+                    cellHeight: Theme.px(Theme.landscape ? 176 : 206) + gap
+                    cacheBuffer: Math.max(0, Math.round(height / 2))
                     boundsBehavior: Flickable.StopAtBounds; flickDeceleration: 8000; maximumFlickVelocity: 5000; pixelAligned: true
                     onMovementStarted: Keyboard.hide()
                     onMovementEnded: Eink.clear("scroll")
                     Label {
-                        visible: gridFlick.items.length === 0
+                        visible: gridView.items.length === 0
                         objectName: "empty-text"
                         text: view.mode === "starred" ? "Tap the star on any mod to keep it here, installed or not. Stars are saved on the tablet and stay after the app is closed." : "No mods here."
                         size: 17; muted: true; width: parent.width; y: Theme.px(24)
                     }
-                    Grid {
-                        id: grid
-                        width: gridFlick.width
-                        columns: gridFlick.columns
-                        spacing: Theme.px(14)
-                        Repeater {
-                            model: gridFlick.items
-                            delegate: ModCard {
-                                width: (grid.width - grid.spacing * (grid.columns - 1)) / grid.columns
-                                height: implicitHeight
-                                name: modelData.name
-                                category: view.cardCategory(modelData)
-                                description: modelData.description || ""
-                                author: modelData.upstreamAuthor || ""
-                                downloads: view.downloadsText(modelData, view.stats.dlField)
-                                age: view.ageText(modelData, view.stats.timeField)
-                                starred: view.app.isFavorite(modelData.name)
-                                action: view.app.actionFor(modelData.name, "discover")
-                                onOpened: view.opened(modelData.name)
-                                onStarToggled: view.app.toggleFavorite(modelData.name)
-                                onActionClicked: view.app.act(modelData.name)
-                            }
+                    delegate: Item {
+                        width: gridView.cellWidth
+                        height: gridView.cellHeight
+                        ModCard {
+                            // The gap between columns is split, so both columns line up with the edges.
+                            x: index % gridView.columns === 0 ? 0 : gridView.gap / 2
+                            width: gridView.cellWidth - (gridView.columns > 1 ? gridView.gap / 2 : 0)
+                            height: gridView.cellHeight - gridView.gap
+                            name: modelData.name
+                            category: view.cardCategory(modelData)
+                            description: modelData.description || ""
+                            author: modelData.upstreamAuthor || ""
+                            downloads: view.downloadsText(modelData, view.stats.dlField)
+                            age: view.ageText(modelData, view.stats.timeField)
+                            starred: view.app.isFavorite(modelData.name)
+                            action: view.app.actionFor(modelData.name, "discover")
+                            onOpened: view.opened(modelData.name)
+                            onStarToggled: view.app.toggleFavorite(modelData.name)
+                            onActionClicked: view.app.act(modelData.name)
                         }
                     }
                 }
-            }
-            Component {
-                id: developerGrid
-                Flickable {
+                GridView {
+                    id: devGrid
+                    anchors.fill: parent
+                    visible: listing.shown === "developers"
                     objectName: "developer-list"
+                    readonly property int columns: width / Theme.u >= 600 ? 2 : 1
+                    readonly property real gap: Theme.px(14)
                     clip: true
-                    contentWidth: width; contentHeight: devGrid.height + Theme.px(12)
+                    model: visible ? view.developers : []
+                    cellWidth: Math.floor(width / columns)
+                    cellHeight: Theme.px(128) + gap
+                    cacheBuffer: Math.max(0, Math.round(height / 2))
                     boundsBehavior: Flickable.StopAtBounds; flickDeceleration: 8000; maximumFlickVelocity: 5000; pixelAligned: true
                     onMovementEnded: Eink.clear("scroll")
-                    Grid {
-                        id: devGrid
-                        width: parent.width
-                        columns: width / Theme.u >= 600 ? 2 : 1
-                        spacing: Theme.px(14)
-                        Repeater {
-                            model: view.developers
-                            delegate: DeveloperCard {
-                                wide: true
-                                width: (devGrid.width - devGrid.spacing * (devGrid.columns - 1)) / devGrid.columns
-                                height: implicitHeight
-                                name: modelData.name; mods: modelData.pkgs; downloads: Format.formatCount(modelData.dl)
-                                following: view.app.isFollowing(modelData.name)
-                                onOpened: view.navigateTo({ devView: modelData.name })
-                                onFollowToggled: view.app.toggleFollow(modelData.name)
-                            }
+                    delegate: Item {
+                        width: devGrid.cellWidth
+                        height: devGrid.cellHeight
+                        DeveloperCard {
+                            wide: true
+                            x: index % devGrid.columns === 0 ? 0 : devGrid.gap / 2
+                            width: devGrid.cellWidth - (devGrid.columns > 1 ? devGrid.gap / 2 : 0)
+                            height: devGrid.cellHeight - devGrid.gap
+                            name: modelData.name; mods: modelData.pkgs; downloads: Format.formatCount(modelData.dl)
+                            following: view.app.isFollowing(modelData.name)
+                            onOpened: view.navigateTo({ devView: modelData.name })
+                            onFollowToggled: view.app.toggleFollow(modelData.name)
                         }
                     }
                 }

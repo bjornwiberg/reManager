@@ -88,7 +88,9 @@ Item {
             wait(600)
             // Cards (the default): a whole row of them fits; then rows, as many as the screen allows.
             var cards = findChild(root, "discover-list")
-            var firstCard = findChild(cards, "mod-" + app.packages.filter(function(p) { return !p.hidden })[0].name)
+            // The first card shown (cards are created as they come on screen).
+            tryVerify(function() { return cards.itemAtIndex(0) !== null }, 2000)
+            var firstCard = cards.itemAtIndex(0).children[0]
             verify(firstCard && firstCard.height <= cards.height, "a card fits on screen")
             findChild(root, "mods-view").viewMode = "list"
             wait(200)
