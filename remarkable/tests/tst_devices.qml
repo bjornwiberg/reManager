@@ -3,6 +3,7 @@ import QtTest
 import net.asivery.AppLoad 1.0
 import ".."
 import "../qml"
+import "../qml/components"
 
 // M6: the same frontend on each model's screen, upright and in landscape (AppLoad gives the app the whole screen with aspectRatio "auto"). Sizes scale from the
 // mockups by width; nothing may spill past the right edge, touch targets stay at least 88 px, and a page holds several rows.
@@ -92,6 +93,9 @@ Item {
             tryVerify(function() { return cards.itemAtIndex(0) !== null }, 2000)
             var firstCard = cards.itemAtIndex(0).children[0]
             verify(firstCard && firstCard.height <= cards.height, "a card fits on screen")
+            // Columns follow the width: at least three on a Paper Pro on its side.
+            if (data.tag === "Paper Pro landscape") verify(cards.columns >= 3, cards.columns + " columns")
+            if (data.tag === "Paper Pro Move") compare(cards.columns, 1)
             findChild(root, "mods-view").viewMode = "list"
             wait(200)
             var list = findChild(root, "discover-list")
@@ -106,14 +110,19 @@ Item {
             wait(100)
             var system = findChild(root, "system-view")
             verify(findChild(root, "attention-updates").visible)
-            // The last item of each group is on screen, on its page when the view pages.
+            // The last item of each group can be brought on screen (the view scrolls when taller than the screen).
             var lasts = ["fact-Time zone", "mod-commands"]
             for (var p = 0; p < 2; p++) {
-                if (system.paged) { system.page = p; wait(50) }
                 var item = findChild(root, lasts[p])
+                // The view scrolls when taller than the screen: brought into view first, as by hand.
+                var sc = system.scroller
+                if (sc.interactive) {
+                    sc.contentY = Math.max(0, Math.min(sc.contentHeight - sc.height, item.mapToItem(sc.contentItem, 0, 0).y - Theme.px(20)))
+                    wait(50)
+                }
                 verify(item.visible, lasts[p] + " is shown")
                 var bottom = item.mapToItem(null, 0, item.height).y
-                var limit = system.paged ? findChild(system, "pager-previous").mapToItem(null, 0, 0).y : data.height
+                var limit = data.height
                 verify(bottom <= limit, lasts[p] + " ends at " + Math.round(bottom) + ", past " + Math.round(limit))
             }
             compare(overflowing(root, data.width, ""), [], "items past the right edge in System")

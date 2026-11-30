@@ -164,6 +164,8 @@ func (b *appLoadBridge) bind(s *services) error {
 		application.NewService(s.config),
 		application.NewService(s.system),
 		application.NewService(s.connection),
+		// For OSService.GetAvailableOSVersions (the System view's OS update review); the allowlist still decides what is callable.
+		application.NewService(s.os),
 	} {
 		if err := b.bindings.Add(service); err != nil {
 			return err

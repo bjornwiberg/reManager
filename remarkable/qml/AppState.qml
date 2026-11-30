@@ -2,6 +2,7 @@ import QtQuick
 import "js/plan.mjs" as Plan
 import "lib/updates.mjs" as Updates
 import "lib/format.mjs" as Format
+import "lib/version.mjs" as Version
 
 // What the views show and do, kept in one place: loaded from the backend, updated from its events, and the staged plan.
 QtObject {
@@ -18,6 +19,13 @@ QtObject {
     property var timezone: ({})
     property var systemTasks: []
     property var maintenance: ({})
+    // The OS update review (System): the versions reMarkable offers, the newest, and whether the installed mods have builds for it.
+    property var osVersions: []
+    property string latestOS: ""
+    property bool osCheckFailed: false
+    property var osCompat: null
+    property var hashtab: null
+    readonly property bool osUpdateAvailable: latestOS !== "" && firmware !== "" && Version.compareVersions(latestOS, firmware) > 0
 
     // Mods.
     property var packages: []
@@ -162,12 +170,33 @@ QtObject {
         call("PackagesService.GetUpgradeCandidates", [], function(u) { upgrades = u || {} })
     }
 
+    function loadOSReview() {
+        call("OSService.GetAvailableOSVersions", [], function(list) {
+            osCheckFailed = false
+            osVersions = list || []
+            var latest = osVersions.filter(function(v) { return v.isLatest })[0]
+            latestOS = latest ? latest.version : ""
+            osCompat = null
+            checkOSCompatibility()
+        }, function() { osCheckFailed = true; osVersions = []; latestOS = "" })
+    }
+    // Once both the newest OS and the tablet's are known (they arrive separately), and again after installs change the mods.
+    onOsUpdateAvailableChanged: checkOSCompatibility()
+    function checkOSCompatibility() {
+        if (!osUpdateAvailable) return
+        call("PackagesService.CheckOSCompatibility", [latestOS], function(c) { osCompat = c }, function() {
+            osCompat = { compatible: [], incompatible: [], noConstraint: [], fetchFailed: true }
+        })
+    }
+
     function loadSystem() {
         call("DeviceService.GetXochitlStatus", [], function(s) { xochitl = s || {} })
         call("DeviceService.GetUpdateServiceStatus", [], function(s) { updateService = s || {} })
         call("DeviceService.GetTimezoneStatus", [], function(s) { timezone = s || {} })
         call("PackagesService.GetSystemTasksInfo", [], function(t) { systemTasks = t || [] })
         call("PackagesService.GetAllMaintenanceCommands", [], function(m) { maintenance = m || {} })
+        call("DeviceService.CheckHashtabVersion", [], function(h) { hashtab = h })
+        loadOSReview()
     }
 
     // resumeFrom picks up a plan that was running when this frontend attached.

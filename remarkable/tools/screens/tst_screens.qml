@@ -22,7 +22,7 @@ Item {
         }
 
         function shot(root, file) {
-            wait(150)
+            wait(450)    // past the test-only black flash a view change makes (Eink, with no xochitl GhostBuster here)
             var done = false
             root.grabToImage(function(r) { r.saveToFile("/out/" + file); done = true })
             tryVerify(function() { return done }, 5000)
@@ -57,10 +57,6 @@ Item {
             shot(root, data.tag + "-1-all.png")
             root.section = "system"
             shot(root, data.tag + "-2-system.png")
-            if (findChild(root, "system-view").paged) {
-                findChild(root, "system-view").page = 1
-                shot(root, data.tag + "-2-system-page2.png")
-            }
             root.section = "mods"
             root.detailName = "appload"
             wait(300)

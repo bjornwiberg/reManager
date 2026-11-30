@@ -177,6 +177,7 @@ var wiredOnly = map[string][]any{
 	"PackagesService.ToggleFollow":                     {"koreader"},
 	"PackagesService.SetPackageSeen":                   {"someone", "koreader", true},
 	"PackagesService.CheckOSCompatibility":             {demoFirmware},
+	"OSService.GetAvailableOSVersions":                 nil,
 	"PackagesService.GetInstallChoices":                {[]string{"koreader"}, "rmppure"},
 	"PackagesService.SimulateInstall":                  {[]string{"koreader"}, []string{}, "rmppure"},
 	"PackagesService.SimulateUninstall":                {[]string{"koreader"}, []string{}, "rmppure"},

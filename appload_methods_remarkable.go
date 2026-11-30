@@ -22,6 +22,9 @@ var appLoadMethods = []string{
 	"PackagesService.GetInstalledPackagesWithOsCheck",
 	"PackagesService.GetInstalledPackagesWithVersions",
 	"PackagesService.CheckOSCompatibility",
+	// The OS versions reMarkable offers, for the System view's review of whether the installed mods have builds for the newest.
+	// Installing one stays with the tablet's own Settings: an OS update turns mods off.
+	"OSService.GetAvailableOSVersions",
 	"PackagesService.GetPackageCompatibilityStatus",
 	// Packages: staged changes, simulated first, then run as operations.
 	"PackagesService.GetInstallChoices",

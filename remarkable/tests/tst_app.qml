@@ -592,6 +592,34 @@ TestCase {
         verify(!input.activeFocus, "a tap elsewhere ends typing")
     }
 
+    // System's status, as the desktop's: whether the installed mods have builds for the newest OS, and the hashtable, with Rebuild.
+    function test_systemOSReviewAndHashtable() {
+        var root = start({
+            "OSService.GetAvailableOSVersions": [{ version: "3.29.1.0", isLatest: true }, { version: "3.26.0.68", isInstalled: true }],
+            "PackagesService.CheckOSCompatibility": { compatible: ["appload", "xovi"], incompatible: ["koreader"], noConstraint: [] },
+            "DeviceService.CheckHashtabVersion": { installed: true, needsRebuild: true, hashtabVersion: "3.25.0.142", firmwareVersion: "3.26.0.68" },
+            "PackagesService.RunMaintenanceCommand": null
+        })
+        var state = app(root)
+        tryVerify(function() { return state.osUpdateAvailable }, 3000, "3.29.1.0 is newer than 3.26.0.68")
+        tryVerify(function() { return fake.callsTo("PackagesService.CheckOSCompatibility").length === 1 }, 3000)
+        compare(fake.callsTo("PackagesService.CheckOSCompatibility")[0].args, ["3.29.1.0"])
+        click(root, "segment-system")
+        var system = findChild(root, "system-view")
+        tryVerify(function() { return system.compatText().indexOf("1 mod won't work on OS 3.29.1.0") >= 0 }, 3000)
+        compare(findChild(root, "review-os").text, "Review")
+        click(root, "review-os")
+        verify(findChild(root, "os-review").visible)
+        verify(system.willNotWork.indexOf("koreader") >= 0)
+        verify(system.hashtabText().indexOf("Needs rebuilding") >= 0)
+        var sc = system.scroller, rebuild = findChild(root, "rebuild-hashtable")
+        sc.contentY = Math.max(0, Math.min(sc.contentHeight - sc.height, rebuild.mapToItem(sc.contentItem, 0, 0).y - 40))
+        wait(100)
+        click(root, "rebuild-hashtable")
+        tryVerify(function() { return fake.callsTo("PackagesService.RunMaintenanceCommand").length === 1 }, 2000)
+        compare(fake.callsTo("PackagesService.RunMaintenanceCommand")[0].args.slice(1), ["qt-resource-rebuilder", "rebuild_hashtable", "rmppure"])
+    }
+
     function test_systemViewTurnsOffAutomaticUpdates() {
         var root = start({ "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true }, "PackagesService.RunSystemTask": null })
         click(root, "segment-system")

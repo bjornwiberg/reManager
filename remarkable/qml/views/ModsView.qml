@@ -267,7 +267,8 @@ Item {
                     anchors.fill: parent
                     visible: listing.shown === "developers"
                     objectName: "developer-list"
-                    readonly property int columns: width / Theme.u >= 600 ? 2 : 1
+                    // As the card grid: columns of at least 290, up to four.
+                    readonly property int columns: Math.max(1, Math.min(4, Math.floor(width / Theme.u / 290)))
                     readonly property real gap: Theme.px(14)
                     clip: true
                     model: visible ? view.developers : []
@@ -281,8 +282,9 @@ Item {
                         height: devGrid.cellHeight
                         DeveloperCard {
                             wide: true
-                            x: index % devGrid.columns === 0 ? 0 : devGrid.gap / 2
-                            width: devGrid.cellWidth - (devGrid.columns > 1 ? devGrid.gap / 2 : 0)
+                            readonly property real cardWidth: (devGrid.width - devGrid.gap * (devGrid.columns - 1)) / devGrid.columns
+                            x: (index % devGrid.columns) * (cardWidth + devGrid.gap) - (index % devGrid.columns) * devGrid.cellWidth
+                            width: cardWidth
                             height: devGrid.cellHeight - devGrid.gap
                             name: modelData.name; mods: modelData.pkgs; downloads: Format.formatCount(modelData.dl)
                             following: view.app.isFollowing(modelData.name)

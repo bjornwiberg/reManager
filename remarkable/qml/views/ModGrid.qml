@@ -18,10 +18,15 @@ GridView {
     property string activeCategory: ""
     signal opened(string name)
 
-    readonly property int columns: width / Theme.u >= 600 ? 2 : 1
+    // As many columns as cards of at least minCardWidth fit, up to four: two on a Paper Pro upright, four in landscape, one on a Move.
+    readonly property real minCardWidth: 290
+    readonly property int columns: Math.max(1, Math.min(4, Math.floor(width / Theme.u / minCardWidth)))
     readonly property real gap: Theme.px(14)
-    // Discover: the mods that do not suit this tablet come last, behind "› N incompatible", as on the desktop. In two columns the
-    // toggle takes a whole row: an empty cell before it when the last row is half full, and one after it that it spans.
+    // Cards are equally wide with a gap between them; a card's place in its cell follows from its column.
+    readonly property real cardWidth: (width - gap * (columns - 1)) / columns
+    function cardX(index) { var col = index % columns; return col * (cardWidth + gap) - col * cellWidth }
+    // Discover: the mods that do not suit this tablet come last, behind "› N incompatible", as on the desktop. The toggle takes a
+    // whole row: empty cells fill the last row before it, and it spans the empty cells after it.
     property bool groupIncompatible: false
     property bool showIncompatible: false
     // Opening or closing the group keeps the scroll position: a new model would put the view back at the top.
@@ -36,7 +41,7 @@ GridView {
     readonly property var entries: {
         if (!incompatible.length) return usable
         var out = usable.slice()
-        if (columns > 1 && out.length % columns) out.push({ __spacer: true })
+        while (out.length % columns) out.push({ __spacer: true })
         out.push({ __toggle: true })
         for (var i = 1; i < columns; i++) out.push({ __spacer: true })
         return showIncompatible ? out.concat(incompatible) : out
@@ -88,9 +93,8 @@ GridView {
             readonly property var p: parent ? parent.entry : ({})
             readonly property int i: parent ? parent.entryIndex : 0
             ModCard {
-                // The gap between columns is split, so both columns line up with the edges.
-                x: parent.i % grid.columns === 0 ? 0 : grid.gap / 2
-                width: grid.cellWidth - (grid.columns > 1 ? grid.gap / 2 : 0)
+                x: grid.cardX(parent.i)
+                width: grid.cardWidth
                 height: grid.cellHeight - grid.gap
                 readonly property var upgrade: grid.context === "upgrades" ? grid.app.upgrades[parent.p.name] : null
                 name: parent.p.name || ""
