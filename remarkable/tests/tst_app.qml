@@ -244,6 +244,7 @@ TestCase {
         var root = start({ "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true }, "PackagesService.RunSystemTask": null })
         click(root, "segment-system")
         tryVerify(function() { return findChild(root, "attention-updates").visible })
+        verify(findChild(root, "attention-updates-text").text.indexOf("vellum reenable") >= 0, "the way back after an OS update is told before it")
         click(root, "disable-updates")
         tryVerify(function() { return fake.callsTo("PackagesService.RunSystemTask").length === 1 })
         var args = fake.callsTo("PackagesService.RunSystemTask")[0].args
@@ -252,7 +253,6 @@ TestCase {
         verify(findChild(root, "operation-dialog").visible)
         fake.emitEvent("op:done", { id: args[0], ok: true })
         tryCompare(findChild(findChild(root, "operation-dialog"), "dialog-title"), "text", "Done")
-        verify(findChild(root, "reenable-command").text === "vellum reenable", "the way back after an OS update is shown")
     }
 
     function test_modDetailsAndQr() {

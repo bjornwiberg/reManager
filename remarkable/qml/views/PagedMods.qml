@@ -12,8 +12,9 @@ Item {
     property string emptyText: ""
     signal opened(string name)
 
-    readonly property real rowHeight: Theme.px(102)
-    readonly property int perPage: Math.max(1, Math.floor((height - Theme.px(70)) / rowHeight))
+    readonly property real rowHeight: Theme.px(Theme.landscape ? 80 : 102)    // ModRow's height; in landscape it has one line less
+    // Rows above the pager (a touch target and a gap).
+    readonly property int perPage: Math.max(1, Math.floor((height - Theme.px(Theme.touch + 12)) / rowHeight))
     readonly property var current: Catalog.page(items, page, perPage)
     onItemsChanged: page = 0
 

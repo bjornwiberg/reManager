@@ -12,7 +12,7 @@ Row {
 
     IconButton {
         objectName: "pager-previous"
-        icon: "back"; name: "Previous page"; side: 48
+        icon: "back"; name: "Previous page"; side: Theme.touch
         enabled: pager.page > 0
         onClicked: pager.moved(pager.page - 1)
     }
@@ -25,7 +25,7 @@ Row {
     }
     IconButton {
         objectName: "pager-next"
-        icon: "next"; name: "Next page"; side: 48
+        icon: "next"; name: "Next page"; side: Theme.touch
         enabled: pager.page < pager.pages - 1
         onClicked: pager.moved(pager.page + 1)
     }

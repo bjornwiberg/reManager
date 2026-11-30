@@ -8,9 +8,11 @@ Item {
     property string current: ""
     signal picked(string key)
     implicitHeight: Theme.px(52)
+    implicitWidth: row.implicitWidth
 
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(1.5); color: Theme.ink }
     Row {
+        id: row
         spacing: Theme.px(32)
         height: parent.height
         Repeater {

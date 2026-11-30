@@ -17,16 +17,20 @@ Item {
     readonly property string query: search.text
     readonly property var cats: Catalog.categories(app.packages)
     // How many categories get a chip of their own; the rest are behind More, as in the mockups. Fewer on a narrow screen, so the chips
-    // keep to two lines and the list keeps its rows.
-    readonly property int chipCategories: width / Theme.u >= 680 ? 5 : 2
+    // keep to two lines and the list keeps its rows; in landscape, as many as fit on one line beside Sort.
+    readonly property int chipCategories: Theme.landscape ? Math.max(0, Math.min(5, Math.floor((chips.width / Theme.u - 470) / 115)))
+                                                      : width / Theme.u >= 680 ? 5 : 2
     property bool moreOpen: false
 
-    Column {
+    // Search, then the tabs under it; in landscape, the tabs and then search on one line.
+    Item {
         id: top
         width: parent.width
-        spacing: Theme.px(18)
+        height: Theme.landscape ? Math.max(searchRow.height, tabs.height) : searchRow.height + Theme.px(18) + tabs.height
         Row {
-            width: parent.width
+            id: searchRow
+            x: Theme.landscape ? tabs.width + Theme.px(32) : 0
+            width: parent.width - x
             spacing: Theme.px(12)
             SearchField { id: search; width: parent.width - refresh.width - parent.spacing }
             IconButton {
@@ -38,7 +42,9 @@ Item {
             }
         }
         Tabs {
-            width: parent.width
+            id: tabs
+            y: Theme.landscape ? 0 : searchRow.height + Theme.px(18)
+            width: Theme.landscape ? implicitWidth : parent.width
             current: view.tab
             options: [
                 { key: "discover", label: "Discover" },
@@ -51,7 +57,7 @@ Item {
 
     Item {
         id: body
-        anchors.top: top.bottom; anchors.topMargin: Theme.px(18)
+        anchors.top: top.bottom; anchors.topMargin: Theme.px(Theme.landscape ? 12 : 18)
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
 
         // Discover.
@@ -60,7 +66,7 @@ Item {
             visible: view.tab === "discover"
             Flow {
                 id: chips
-                width: parent.width
+                width: sortRow.visible && Theme.landscape ? parent.width - sortRow.width - Theme.px(12) : parent.width
                 spacing: Theme.px(10)
                 visible: view.query === ""
                 Chip { objectName: "chip-overview"; text: "Overview"; chosen: view.mode === "overview"; onClicked: view.mode = "overview" }
@@ -85,7 +91,9 @@ Item {
             }
             Row {
                 id: sortRow
-                anchors.top: chips.visible ? chips.bottom : parent.top; anchors.topMargin: Theme.px(14)
+                anchors.top: chips.visible && !Theme.landscape ? chips.bottom : parent.top
+                anchors.topMargin: chips.visible && !Theme.landscape ? Theme.px(14) : 0
+                x: Theme.landscape ? parent.width - width : 0     // not an anchor: clearing one leaves the item where it was
                 visible: view.query === "" && view.mode !== "overview"
                 spacing: Theme.px(12)
                 Button {
@@ -144,8 +152,8 @@ Item {
             PagedMods {
                 objectName: "discover-list"
                 visible: view.query !== "" || view.mode !== "overview"
-                anchors.top: sortRow.visible ? sortRow.bottom : (chips.visible ? chips.bottom : parent.top)
-                anchors.topMargin: Theme.px(14)
+                anchors.top: sortRow.visible && !(Theme.landscape && chips.visible && chips.height >= sortRow.height) ? sortRow.bottom : (chips.visible ? chips.bottom : parent.top)
+                anchors.topMargin: Theme.px(Theme.landscape ? 8 : 14)
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                 app: view.app
                 items: Catalog.select(view.app.packages, {

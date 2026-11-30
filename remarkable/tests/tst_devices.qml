@@ -4,7 +4,7 @@ import net.asivery.AppLoad 1.0
 import ".."
 import "../qml"
 
-// M6: the same frontend on each model's screen (AppLoad gives the app the whole screen with aspectRatio "auto"). Sizes scale from the
+// M6: the same frontend on each model's screen, upright and in landscape (AppLoad gives the app the whole screen with aspectRatio "auto"). Sizes scale from the
 // mockups by width; nothing may spill past the right edge, touch targets stay at least 88 px, and a page holds several rows.
 Item {
     id: stage
@@ -24,8 +24,33 @@ Item {
                 { tag: "Paper Pro", width: 1620, height: 2160, device: "rmpp" },
                 { tag: "reMarkable 2", width: 1404, height: 1872, device: "rm2" },
                 { tag: "reMarkable 1", width: 1404, height: 1872, device: "rm1" },
-                { tag: "Paper Pro Move", width: 954, height: 1696, device: "rmppmove" }
+                { tag: "Paper Pro Move", width: 954, height: 1696, device: "rmppmove" },
+                { tag: "Paper Pro landscape", width: 2160, height: 1620, device: "rmpp" },
+                { tag: "reMarkable 2 landscape", width: 1872, height: 1404, device: "rm2" },
+                { tag: "Paper Pro Move landscape", width: 1696, height: 954, device: "rmppmove" }
             ]
+        }
+
+        // Turning the tablet: the same window goes from landscape to portrait and back, and the layout follows each time.
+        function test_rotation() {
+            fake.install()
+            fake.loadFixture(Qt.resolvedUrl("fixtures/demo.json"), {
+                "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "x" },
+                "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true }
+            })
+            var root = createTemporaryObject(mainComponent, stage, { width: 2160, height: 1620 })
+            fake.sayHello(0)
+            tryVerify(function() { return findChild(root, "mods-view").app.packages.length > 0 }, 3000)
+            findChild(root, "mods-view").mode = "all"
+            var sizes = [[1872, 1404], [1620, 2160], [1872, 1404], [1404, 1872]]
+            for (var i = 0; i < sizes.length; i++) {
+                root.width = sizes[i][0]; root.height = sizes[i][1]
+                wait(200)
+                compare(overflowing(root, root.width, ""), [], "items past the right edge at " + sizes[i])
+                var sort = findChild(root, "sort-button")
+                var right = sort.mapToItem(null, sort.width, 0).x
+                verify(right <= root.width - 60, "Sort ends at " + Math.round(right) + " at " + sizes[i])
+            }
         }
 
         // Every visible item inside the root, by objectName, must end within the screen's width.
@@ -62,23 +87,43 @@ Item {
             app.toggleInstall(app.packages[5].name)
             wait(600)
             var list = findChild(root, "discover-list")
-            verify(list.perPage >= 3, "only " + list.perPage + " rows a page")
+            // Three rows a page, except on a screen too short for three at 88 px touch targets (the Move in landscape, 564 at the scale's floor).
+            var u = Math.max(Math.min(data.width / 810, data.height / 1080), 88 / 52)
+            var rows = data.height / u < 600 ? 2 : 3
+            verify(list.perPage >= rows, "only " + list.perPage + " rows a page")
+            var shown = list.current.items, lastRow = findChild(list, "mod-" + shown[shown.length - 1].name)
+            var pagerTop = findChild(list, "pager-previous").mapToItem(null, 0, 0).y
+            verify(lastRow.mapToItem(null, 0, lastRow.height).y <= pagerTop + 1, "the last row runs into the pager")
             verify(findChild(root, "changes-bar").visible)
             compare(overflowing(root, data.width, ""), [], "items past the right edge")
 
             root.section = "system"
             wait(100)
             var system = findChild(root, "system-view")
-            if (system.paged) {
-                verify(data.width < 1404, "only a narrow screen pages the System view")
-                system.page = 1
-                wait(50)
+            verify(findChild(root, "attention-updates").visible)
+            // The last item of each group is on screen, on its page when the view pages.
+            var lasts = ["fact-Time zone", "mod-commands"]
+            for (var p = 0; p < 2; p++) {
+                if (system.paged) { system.page = p; wait(50) }
+                var item = findChild(root, lasts[p])
+                verify(item.visible, lasts[p] + " is shown")
+                var bottom = item.mapToItem(null, 0, item.height).y
+                var limit = system.paged ? findChild(system, "pager-previous").mapToItem(null, 0, 0).y : data.height
+                verify(bottom <= limit, lasts[p] + " ends at " + Math.round(bottom) + ", past " + Math.round(limit))
             }
-            var command = findChild(root, "reenable-command")
-            verify(command.visible, "the re-enable command is shown")
-            var bottom = command.mapToItem(null, 0, command.height).y
-            verify(bottom <= data.height, "the System view ends at " + Math.round(bottom) + ", past the screen's " + data.height)
             compare(overflowing(root, data.width, ""), [], "items past the right edge in System")
+
+            // Mod details: the project link and the start of the README are on screen.
+            root.section = "mods"
+            root.detailName = "appload"
+            wait(300)
+            var details = findChild(root, "details-view")
+            var qr = findChild(details, "project-qr")
+            verify(qr.visible)
+            var readme = findChild(details, "readme-state")
+            var readmeBottom = readme.mapToItem(null, 0, readme.height).y
+            verify(readmeBottom <= data.height, "the README starts at " + Math.round(readmeBottom) + ", past the screen's " + data.height)
+            compare(overflowing(details, data.width, ""), [], "items past the right edge in the details")
         }
     }
 }

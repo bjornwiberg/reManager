@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Renders the QML frontend's main screens to PNG (remarkable/tools/screens) at the mockups' 810 x 1080, into the given directory.
+# Renders the QML frontend's main screens to PNG (remarkable/tools/screens) at the Paper Pro's 1620 x 2160 (the mockups at twice their size), the Move, and landscape, into the given directory.
 #   scripts/remarkable/screenshots.sh <out dir>
 set -euo pipefail
 cd "$(dirname "$0")/../.."

@@ -46,24 +46,32 @@ Rectangle {
         app.call("PackagesService.GetPackageReleases", [name], function(r) { releases = r || [] })
     }
 
+    // Back above the name; in landscape, beside it. The actions and Overview | Changelog share a line in landscape, and the facts too.
+    Button { id: backButton; objectName: "details-back"; x: head.x; y: Theme.px(Theme.landscape ? 12 : 28); z: 1; text: "Back"; icon: "back"; onClicked: view.back() }
     Column {
         id: head
-        x: Theme.px(Theme.gutter); y: Theme.px(28)
+        x: Theme.px(Theme.gutter); y: Theme.landscape ? backButton.y : backButton.y + backButton.height + Theme.px(18)
         width: parent.width - Theme.px(Theme.gutter * 2)
         spacing: Theme.px(18)
-        Button { objectName: "details-back"; text: "Back"; icon: "back"; onClicked: view.back() }
         Column {
             width: parent.width
+            leftPadding: Theme.landscape ? backButton.width + Theme.px(24) : 0
             spacing: Theme.px(6)
             Row {
                 spacing: Theme.px(12)
                 Label { objectName: "details-name"; text: view.name; size: 40; bold: true }
                 Label { visible: !!view.pkg.upstreamAuthor; text: "by " + (view.pkg.upstreamAuthor || ""); size: 18; muted: true; anchors.baseline: parent.children[0].baseline }
             }
-            Label { text: view.pkg.description || ""; size: 19; color: Theme.body; width: parent.width }
+            Label { text: view.pkg.description || ""; size: 19; color: Theme.body; width: parent.width - parent.leftPadding }
         }
-        Row {
+        Grid {
+            id: controls
             width: parent.width
+            columns: Theme.landscape ? 2 : 1
+            columnSpacing: Theme.px(24); rowSpacing: Theme.px(18)
+            readonly property real cell: Theme.landscape ? (width - columnSpacing) / 2 : width
+        Row {
+            width: controls.cell
             spacing: Theme.px(12)
             Button {
                 objectName: "details-action"
@@ -90,11 +98,12 @@ Rectangle {
             }
         }
         Segmented {
-            width: parent.width
+            width: controls.cell
             optionHeight: 50
             current: view.tab
             options: [{ key: "overview", label: "Overview" }, { key: "changelog", label: "Changelog" }]
             onPicked: function(key) { view.tab = key }
+        }
         }
     }
 
@@ -110,8 +119,9 @@ Rectangle {
             width: parent.width
             spacing: Theme.px(18)
             Grid {
+                id: facts
                 width: parent.width
-                columns: 3
+                columns: Theme.landscape ? 6 : 3
                 columnSpacing: Theme.px(24)
                 Repeater {
                     model: [
@@ -123,7 +133,7 @@ Rectangle {
                         { label: "OS", value: Format.formatOsRange(view.pkg) || "any" }
                     ]
                     delegate: Column {
-                        width: (overview.width - Theme.px(48)) / 3
+                        width: (overview.width - facts.columnSpacing * (facts.columns - 1)) / facts.columns
                         spacing: Theme.px(3)
                         topPadding: Theme.px(10); bottomPadding: Theme.px(10)
                         Label { text: modelData.label; size: 14; muted: true }

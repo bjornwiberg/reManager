@@ -8,11 +8,11 @@ import "../../qml"
 // Not part of the test suite.
 Item {
     id: stage
-    width: 810; height: 1080
+    width: 1620; height: 2160
     TestCase {
         name: "Screens"; when: windowShown
         FakeBackend { id: fake }
-        Component { id: mainComponent; Main { width: 810; height: 1080 } }
+        Component { id: mainComponent; Main { width: 1620; height: 2160 } }
 
         function shot(root, file) {
             wait(150)
@@ -21,24 +21,51 @@ Item {
             tryVerify(function() { return done }, 5000)
         }
 
-        // The Paper Pro Move: a narrower screen, the same sizes per touch target (Main.qml floors the scale).
-        function test_move() {
+        // Other screens: the Paper Pro Move (narrower; Main.qml floors the scale) and landscape.
+        function test_other_data() {
+            return [
+                { tag: "move", width: 954, height: 1696, device: "rmppmove" },
+                { tag: "landscape-rmpp", width: 2160, height: 1620, device: "rmpp" },
+                { tag: "landscape-rm2", width: 1872, height: 1404, device: "rm2" },
+                { tag: "landscape-move", width: 1696, height: 954, device: "rmppmove" }
+            ]
+        }
+
+        function test_other(data) {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
-                "ConnectionService.GetCurrentConnection": { deviceType: "rmppmove", deviceId: "demo" },
+                "ConnectionService.GetCurrentConnection": { deviceType: data.device, deviceId: "demo" },
                 "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true },
                 "PackagesService.SimulateInstall": { packages: ["bettertoc-collapse"], requested: ["bettertoc-collapse"] }
             })
-            var root = createTemporaryObject(mainComponent, stage, { width: 954, height: 1696 })
+            var root = createTemporaryObject(mainComponent, stage, { width: data.width, height: data.height })
             fake.sayHello(0)
             var app = findChild(root, "mods-view").app
             tryVerify(function() { return app.packages.length > 0 }, 3000)
+            shot(root, data.tag + "-0-overview.png")
             findChild(root, "mods-view").mode = "all"
             app.toggleInstall("bettertoc-collapse")
             wait(700)
-            shot(root, "move-1-all.png")
+            shot(root, data.tag + "-1-all.png")
             root.section = "system"
-            shot(root, "move-2-system.png")
+            shot(root, data.tag + "-2-system.png")
+            if (findChild(root, "system-view").paged) {
+                findChild(root, "system-view").page = 1
+                shot(root, data.tag + "-2-system-page2.png")
+            }
+            root.section = "mods"
+            root.detailName = "appload"
+            wait(300)
+            shot(root, data.tag + "-3-details.png")
+            root.detailName = ""
+            root.overlay = "changes"
+            shot(root, data.tag + "-4-changes.png")
+            root.overlay = ""
+            fake.emitEvent("op:prompt", { id: "x", request: { title: "Hashtable rebuilt", message: "How should the reMarkable interface start?", primaryAction: "start_with_mods", cancelText: "Not now",
+                actions: [{ id: "start_with_mods", label: "Start with mods" }, { id: "start_stock", label: "Start without mods" }] } })
+            shot(root, data.tag + "-5-prompt.png")
+            root.showQr("appload", "https://github.com/asivery/rm-appload")
+            shot(root, data.tag + "-6-qr.png")
         }
 
         function test_screens() {

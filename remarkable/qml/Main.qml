@@ -19,9 +19,11 @@ Rectangle {
     property string overlay: ""          // "", changes, applying
     property string flashText: ""
 
-    // Sizes scale with the screen's width from the mockups' 810, but never so far that a touch target falls under 88 px: on a narrower
-    // screen (Paper Pro Move) the layout gets a narrower width to fill instead, which it does, being built from anchors and flows.
-    Binding { target: Theme; property: "u"; value: Math.max(root.width / 810, 88 / Theme.touch) }
+    // Sizes scale from the mockups' 810 x 1080 by the tighter of width and height, so landscape gets a wider layout rather than a taller
+    // one that does not fit; but never so far that a touch target falls under 88 px: on a narrower screen (Paper Pro Move, or any
+    // landscape) the layout gets a narrower or shorter area to fill instead, which it does, being built from anchors and flows.
+    Binding { target: Theme; property: "u"; value: Math.max(Math.min(root.width / 810, root.height / 1080), 88 / Theme.touch) }
+    Binding { target: Theme; property: "landscape"; value: root.height / Theme.u < 900 && root.width / Theme.u >= 900 }
 
     // AppLoad calls this before it unloads the frontend. Stop the backend too, unless something runs: then it finishes on its own
     // ("Close, keep installing") and the result is shown next time (handover, M4).
@@ -53,28 +55,30 @@ Rectangle {
     Timer { id: flashTimer; interval: 4000; onTriggered: root.flashText = "" }
 
     // Header.
-    Column {
+    // In landscape, Mods | System goes between the title and Close instead of under them.
+    Item {
         id: header
-        x: Theme.px(Theme.gutter); y: Theme.px(28)
+        x: Theme.px(Theme.gutter); y: Theme.px(Theme.landscape ? 12 : 28)
         width: parent.width - Theme.px(Theme.gutter * 2)
-        spacing: Theme.px(18)
-        Item {
-            width: parent.width
-            height: Theme.px(56)
-            Column {
-                spacing: Theme.px(2)
-                Label { text: "reManager"; size: 36; bold: true }
-                Label { objectName: "device-name"; text: app.deviceName; size: 17; muted: true }
-            }
-            Button {
-                objectName: "close-button"
-                anchors.right: parent.right
-                text: "Close"; icon: "close"
-                onClicked: root.requestClose()
-            }
+        height: Theme.landscape ? Math.max(Theme.px(56), sections.height) : Theme.px(56 + 18) + sections.height
+        Column {
+            id: title
+            spacing: Theme.px(2)
+            Label { text: "reManager"; size: 36; bold: true }
+            Label { objectName: "device-name"; text: app.deviceName; size: 17; muted: true }
+        }
+        Button {
+            id: closeButton
+            objectName: "close-button"
+            anchors.right: parent.right
+            text: "Close"; icon: "close"
+            onClicked: root.requestClose()
         }
         Segmented {
-            width: parent.width
+            id: sections
+            x: Theme.landscape ? title.width + Theme.px(32) : 0
+            y: Theme.landscape ? 0 : Theme.px(56 + 18)
+            width: Theme.landscape ? closeButton.x - x - Theme.px(32) : parent.width
             current: root.section
             options: [{ key: "mods", label: "Mods" }, { key: "system", label: "System", badge: app.autoUpdatesOn ? 1 : 0 }]
             onPicked: function(key) { root.section = key }
@@ -114,8 +118,8 @@ Rectangle {
 
     Item {
         id: content
-        anchors.top: resultBanner.bottom; anchors.topMargin: Theme.px(18)
-        anchors.bottom: changesBar.top; anchors.bottomMargin: Theme.px(12)
+        anchors.top: resultBanner.bottom; anchors.topMargin: Theme.px(Theme.landscape ? 12 : 18)
+        anchors.bottom: changesBar.top; anchors.bottomMargin: Theme.px(Theme.landscape ? 6 : 12)
         x: header.x; width: header.width
         ModsView {
             objectName: "mods-view"

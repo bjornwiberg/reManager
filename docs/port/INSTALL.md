@@ -45,7 +45,7 @@ An OS update turns xovi off, and every mod with it, reManager on the tablet incl
 
 - or **Reenable** in reManager on a computer or phone.
 
-reManager on the tablet shows this command in its System view, so you can find it before you need it. Keep automatic OS updates off (System › Turn off automatic updates) to choose when this happens.
+reManager on the tablet cannot tell you this after an update, since it does not run then. While automatic OS updates are on, its System view warns about it and offers to turn them off (System › Turn off automatic updates), so you choose when an update happens and can have SSH or a computer at hand.
 
 ## Building the package
 

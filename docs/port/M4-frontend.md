@@ -90,7 +90,7 @@ The handover asks for AppLoad's PC emulator. I used Qt Quick Test with a mock of
 - **No Settings button in the header.** The desktop's settings (proxy mode, theme, update checks) are not in v1.
 - **No "Repair Vellum" in System.** Bootstrap and cleanup of Vellum are not v1 methods, and the app runs only when Vellum works.
 - **"Change sleep screen" is "Reset sleep screen".** Setting one needs a picture on the tablet and a way to pick it, which v1 does not have.
-- **System has an "After an OS update" section** with `vellum reenable`, as the handover asks (M5b, path 3).
+- **System tells you about `vellum reenable` before an OS update, not after.** The handover asks for an "After an OS update" section (M5b, path 3), but after an update xovi is off and this app cannot open, so nobody could read it there. The "automatic OS updates are on" banner says it instead, beside the button that turns them off.
 - **The Changes bar text follows the desktop's order** (removals, upgrades, installs). The mockup reads "4 installs · 1 removal".
 
 ## Open for the tablet (M5)

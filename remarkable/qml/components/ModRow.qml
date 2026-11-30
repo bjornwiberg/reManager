@@ -1,6 +1,7 @@
 import QtQuick
 
-// One mod in a list: name, description, downloads and age, a star, and the staging action for its state.
+// One mod in a list: name, description, downloads and age, a star, and the staging action for its state. One line of description, so
+// every row has the height PagedMods counts on; the full text is in the mod's details.
 Item {
     id: row
     property string name: ""
@@ -26,9 +27,15 @@ Item {
         anchors.rightMargin: Theme.px(14)
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.px(6)
-        Label { text: row.name; size: 20; bold: true; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-        Label { visible: row.description !== ""; text: row.description; size: 16; color: Theme.body; width: parent.width; maximumLineCount: 2; elide: Text.ElideRight }
-        Label { visible: row.meta !== ""; text: row.meta; size: 15; muted: true; width: parent.width }
+        // In landscape the downloads and age go on the name's line, so a page keeps more rows.
+        Item {
+            width: parent.width
+            height: nameLabel.implicitHeight
+            Label { id: nameLabel; text: row.name; size: 20; bold: true; width: parent.width - (inlineMeta.visible ? inlineMeta.width + Theme.px(16) : 0); elide: Text.ElideRight; wrapMode: Text.NoWrap }
+            Label { id: inlineMeta; visible: Theme.landscape && row.meta !== ""; text: row.meta; size: 15; muted: true; wrapMode: Text.NoWrap; anchors.right: parent.right; anchors.baseline: nameLabel.baseline }
+        }
+        Label { visible: row.description !== ""; text: row.description; size: 16; color: Theme.body; width: parent.width; maximumLineCount: 1; elide: Text.ElideRight }
+        Label { visible: !Theme.landscape && row.meta !== ""; text: row.meta; size: 15; muted: true; width: parent.width }
     }
     MouseArea { anchors.fill: texts; onClicked: row.opened() }
 
