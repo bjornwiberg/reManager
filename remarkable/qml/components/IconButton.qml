@@ -10,8 +10,6 @@ Rectangle {
     property real side: Theme.touch
     signal clicked()
 
-    Accessible.role: Accessible.Button
-    Accessible.name: name
     width: Theme.px(side)
     height: Theme.px(side)
     radius: Theme.px(10)

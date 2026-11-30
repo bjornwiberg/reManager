@@ -19,7 +19,6 @@ Rectangle {
         font.pixelSize: Theme.px(18)
         color: Theme.ink
         clip: true
-        Accessible.name: "Search mods"
         onAccepted: field.accepted()
         Text { visible: !input.text && !input.activeFocus; text: field.placeholder; color: Theme.muted; font: input.font }
     }

@@ -8,8 +8,6 @@ Rectangle {
     property bool chosen: false
     property bool menu: false
     signal clicked()
-    Accessible.role: Accessible.Button
-    Accessible.name: text
     implicitWidth: row.implicitWidth + Theme.px(32)
     implicitHeight: Theme.px(46)
     radius: Theme.px(10)

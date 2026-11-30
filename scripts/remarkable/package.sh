@@ -43,5 +43,6 @@ docker run --rm --name "remanager-package-$$" -v "$PWD:/src:ro" -v "$out:/out" -
 rm -f "$qrc"
 
 tarball="$out/remanager-appload-$( [ "$arch" = arm ] && echo armv7 || echo aarch64 ).tar.gz"
-tar -C "$out" -czf "$tarball" remanager
+# COPYFILE_DISABLE keeps macOS tar from adding AppleDouble "._" files, which would land in the app directory on the tablet.
+COPYFILE_DISABLE=1 tar -C "$out" -czf "$tarball" --exclude "._*" remanager
 echo "built $app and $tarball"

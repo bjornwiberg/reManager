@@ -22,8 +22,6 @@ Item {
                 property bool chosen: modelData.key === tabs.current
                 width: content.implicitWidth
                 height: tabs.height
-                Accessible.role: Accessible.PageTab
-                Accessible.name: modelData.label
                 Row {
                     id: content
                     spacing: Theme.px(8)

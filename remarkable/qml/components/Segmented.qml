@@ -28,8 +28,6 @@ Rectangle {
                 height: Theme.px(control.optionHeight)
                 radius: Theme.px(9)
                 color: chosen ? Theme.ink : Theme.paper
-                Accessible.role: Accessible.PageTab
-                Accessible.name: modelData.label
                 Row {
                     anchors.centerIn: parent
                     spacing: Theme.px(10)

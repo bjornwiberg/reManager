@@ -93,8 +93,8 @@ TestCase {
     function test_splitsLongCalls() {
         var backend = makeBackend()
         FakeAppLoad.handler = null
-        var long = "x".repeat(15999) + "😀" + "y".repeat(40000)
-        backend.call("SystemService.UpdateSettings", [{ note: long }])
+        var longText = "x".repeat(15999) + "😀" + "y".repeat(40000)
+        backend.call("SystemService.UpdateSettings", [{ note: longText }])
         verify(FakeAppLoad.sent.length > 1)
         var whole = ""
         for (var i = 0; i < FakeAppLoad.sent.length; i++) {
@@ -105,7 +105,7 @@ TestCase {
             verify(!(last >= 0xD800 && last <= 0xDBFF), "part " + i + " ends inside a surrogate pair")
             whole += part.contents
         }
-        compare(JSON.parse(whole).args[0].note, long)
+        compare(JSON.parse(whole).args[0].note, longText)
     }
 
     function test_terminate() {

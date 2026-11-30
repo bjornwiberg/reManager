@@ -12,8 +12,6 @@ Rectangle {
     property alias label: caption
     signal clicked()
 
-    Accessible.role: Accessible.Button
-    Accessible.name: text
     implicitWidth: row.implicitWidth + Theme.px(icon && !text ? 0 : 36)
     implicitHeight: Theme.px(minHeight)
     radius: Theme.px(10)
