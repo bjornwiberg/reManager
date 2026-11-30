@@ -20,11 +20,18 @@ QtObject {
             return
         resolved = true
         var candidates = [
+            // xochitl's own QML reaches it as root.ghostBuster: a property of an item above this app's root.
+            function() {
+                for (var p = Keyboard.root ? Keyboard.root.parent : null; p; p = p.parent)
+                    if (p.ghostBuster !== undefined && p.ghostBuster)
+                        return p.ghostBuster
+                return null
+            },
             function() { return typeof ghostBuster !== "undefined" ? ghostBuster : null },
             function() { return Qt.createQmlObject("import QtQuick\nimport xofm.libs.ghostbuster\nQtObject { property var gb: GhostBuster }", eink, "eink-probe").gb },
             function() { return Qt.createQmlObject("import QtQuick\nimport xofm.libs.ghostbuster\nGhostBuster {}", eink, "eink-probe") }
         ]
-        var names = ["context property ghostBuster", "singleton GhostBuster", "GhostBuster object"]
+        var names = ["ghostBuster of a parent item", "context property ghostBuster", "singleton GhostBuster", "GhostBuster object"]
         for (var i = 0; i < candidates.length; i++) {
             try {
                 var gb = candidates[i]()
@@ -43,7 +50,17 @@ QtObject {
             for (var key in ghostBuster) members.push(key)
             console.log("eink: using xochitl's " + found + "; members: " + members.join(", "))
         } else {
-            console.log("eink: xochitl's GhostBuster not reachable; using a black flash")
+            // What there is to go on next time: the items above the app, and GhostBuster's enums if the type is there.
+            var chain = []
+            for (var p = Keyboard.root ? Keyboard.root.parent : null; p && chain.length < 12; p = p.parent)
+                chain.push(String(p).split("(")[0] + (p.objectName ? "#" + p.objectName : ""))
+            console.log("eink: xochitl's GhostBuster not reachable; using a black flash. Parents: " + chain.join(" < "))
+            try {
+                var type = Qt.createQmlObject("import QtQuick\nimport xofm.libs.ghostbuster\nQtObject { property var t: GhostBuster }", eink, "eink-probe").t
+                var keys = []
+                for (var k in type) keys.push(k + "=" + type[k])
+                console.log("eink: GhostBuster type: " + keys.join(", "))
+            } catch (e) {}
         }
     }
 

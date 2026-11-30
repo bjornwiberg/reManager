@@ -311,6 +311,20 @@ TestCase {
     }
 
     // The keyboard covers Apply and has no key to close it: Enter, Clear, another view and a tap elsewhere each end typing.
+    // A frontend that asks before the backend's own connect has finished gets no device; it asks again once the backend is connected.
+    function test_asksForTheDeviceAgainOnceTheBackendIsConnected() {
+        fake.install()
+        fake.loadFixture(Qt.resolvedUrl("fixtures/demo.json"), { "ConnectionService.GetCurrentConnection": { deviceType: "", deviceId: "" } })
+        var root = createTemporaryObject(mainComponent, stage)
+        fake.sayHello(0)
+        wait(300)
+        compare(fake.callsTo("PackagesService.GetPackages").length, 0, "no device yet, no catalog")
+        fake.responses["ConnectionService.GetCurrentConnection"] = { deviceType: "rmppure", deviceId: "demo" }
+        fake.emitEvent("vellum:ready", null)
+        tryVerify(function() { return fake.callsTo("PackagesService.GetPackages").length > 0 }, 3000, "the catalog loads once connected")
+        tryVerify(function() { return app(root).packages.length > 0 }, 3000)
+    }
+
     function test_typingEndsSoTheKeyboardGoesAway() {
         var root = start({})
         var input = findChild(root, "search-input")

@@ -81,11 +81,7 @@ QtObject {
     }
 
     function load() {
-        call("ConnectionService.GetCurrentConnection", [], function(c) {
-            if (c && c.deviceType)
-                device = c.deviceType
-            loadDevice()
-        })
+        loadConnection()
         call("Backend.Status", [], resumeFrom)
         call("Backend.LastPlan", [], function(r) { if (r && !applying) applyResult = r })
         call("Backend.LastOperation", [], function(r) { lastOperation = r })
@@ -93,6 +89,17 @@ QtObject {
         loadInstalled()
         call("PackagesService.GetFavorites", [], function(f) { favorites = f || [] })
         loadSystem()
+    }
+
+    // Which tablet, then its details and the catalog. The backend connects to its own tablet when it starts, and a frontend that opens
+    // at the same time can ask before that connect has finished and get no device; so this runs again once the backend says it is
+    // connected (vellum:ready, metadata:loaded, connection:restored), as long as the device or its architecture is still unknown.
+    function loadConnection() {
+        call("ConnectionService.GetCurrentConnection", [], function(c) {
+            if (c && c.deviceType)
+                device = c.deviceType
+            loadDevice()
+        })
     }
 
     function loadDevice() {
@@ -324,10 +331,15 @@ QtObject {
             load()
             break
         case "metadata:loaded":
-            loadCatalog()
+            if (!device || !arch) loadConnection()
+            else loadCatalog()
             break
         case "vellum:ready":
+            if (!device || !arch) loadConnection()
             loadInstalled()
+            break
+        case "connection:restored":
+            if (!device || !arch) loadConnection()
             break
         case "op:progress":
             if (inPlan(data.id) && data.progress) {
