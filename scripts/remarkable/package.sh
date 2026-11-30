@@ -31,6 +31,8 @@ qrc="$out/resources.qrc"
 	echo '<!DOCTYPE RCC><RCC version="1.0"><qresource prefix="/">'
 	# rcc resolves paths from the .qrc's own directory, so each file is named by its path in the container, aliased to its resource path.
 	(cd remarkable && find qml -type f \( -name '*.qml' -o -name '*.mjs' -o -name 'qmldir' \) | LC_ALL=C sort | sed 's|.*|<file alias="&">/src/remarkable/&</file>|')
+	# The package's own README, which its details show while the catalog does not list it (sideloaded).
+	echo '<file alias="README.md">/src/remarkable/README.md</file>'
 	echo '</qresource></RCC>'
 } > "$qrc"
 # rcc and ImageMagick come from the QML test image (remarkable/tools/Dockerfile).

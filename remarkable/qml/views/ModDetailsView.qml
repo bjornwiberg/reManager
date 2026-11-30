@@ -51,6 +51,17 @@ Rectangle {
                 readme = Markdown.toBlocks(text || "")
                 readmeState = readme.length ? "" : "none"
             }, function() { readmeState = "failed" })
+        } else if (name === "remanager-appload") {
+            // This app's own README is in its resources (package.sh), for while the catalog does not list it.
+            readmeState = "loading"
+            var xhr = new XMLHttpRequest()
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState !== XMLHttpRequest.DONE) return
+                readme = Markdown.toBlocks(xhr.responseText || "")
+                readmeState = readme.length ? "" : "none"
+            }
+            xhr.open("GET", Qt.resolvedUrl("../../README.md"))
+            xhr.send()
         } else {
             readmeState = "none"
         }
@@ -203,14 +214,19 @@ Rectangle {
                 columns: Theme.landscape ? 6 : 3
                 columnSpacing: Theme.px(24)
                 Repeater {
-                    model: [
+                    // For a mod the catalog does not list, only what Vellum has installed is known: no dates, status or downloads.
+                    model: (view.inCatalog ? [
                         { label: "Version", value: view.app.installed[view.name] || view.pkg.version || "—" },
                         { label: "Updated", value: view.pkg.released ? Format.formatDateFull(Date.parse(view.pkg.released) / 1000) : "—" },
                         { label: "License", value: view.pkg.license || "Unknown" },
                         { label: "Status", value: view.statusLabel(view.pkg.status) },
                         { label: "Downloads", value: Format.formatCount(view.pkg.downloadsAll || 0) },
                         { label: "OS", value: Format.formatOsRange(view.pkg) || "any" }
-                    ]
+                    ] : [
+                        { label: "Version", value: view.app.installed[view.name] || "—" },
+                        { label: "License", value: view.pkg.license || "Unknown" },
+                        { label: "Installed size", value: view.localInfo && view.localInfo.size ? view.localInfo.size : "—" }
+                    ])
                     delegate: Column {
                         width: (overview.width - facts.columnSpacing * (facts.columns - 1)) / facts.columns
                         spacing: Theme.px(3)
@@ -241,8 +257,7 @@ Rectangle {
             Label {
                 objectName: "details-not-in-catalog"
                 visible: !view.inCatalog && view.app.installed[view.name] !== undefined
-                text: "Not in the Vellum catalog (sideloaded, or no longer listed), so this is what Vellum has installed"
-                    + (view.localInfo && view.localInfo.size ? ", " + view.localInfo.size + "." : ".")
+                text: "Not in the Vellum catalog (sideloaded, or no longer listed), so this is what Vellum has installed."
                 size: 16; muted: true; width: parent.width
             }
             Label {

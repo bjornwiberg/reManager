@@ -24,6 +24,13 @@ GridView {
     // toggle takes a whole row: an empty cell before it when the last row is half full, and one after it that it spans.
     property bool groupIncompatible: false
     property bool showIncompatible: false
+    // Opening or closing the group keeps the scroll position: a new model would put the view back at the top.
+    function toggleIncompatible() {
+        var y = grid.contentY
+        showIncompatible = !showIncompatible
+        grid.forceLayout()
+        grid.contentY = Math.max(0, Math.min(y, grid.contentHeight - grid.height))
+    }
     readonly property var usable: groupIncompatible ? items.filter(function(p) { return p.compatible !== false }) : items
     readonly property var incompatible: groupIncompatible ? items.filter(function(p) { return p.compatible === false }) : []
     readonly property var entries: {
@@ -71,7 +78,7 @@ GridView {
                 anchors.verticalCenter: parent.verticalCenter
                 count: grid.incompatible.length
                 open: grid.showIncompatible
-                onToggled: grid.showIncompatible = !grid.showIncompatible
+                onToggled: grid.toggleIncompatible()
             }
         }
     }

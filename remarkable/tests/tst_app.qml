@@ -512,11 +512,37 @@ TestCase {
         tryVerify(function() { return fake.callsTo("Backend.LocalPackageInfo").length === 1 }, 2000)
         tryVerify(function() { return details.localInfo !== null }, 2000)
         verify(findChild(details, "details-not-in-catalog").visible)
-        verify(findChild(details, "details-not-in-catalog").text.indexOf("16 MiB") >= 0)
+        compare(findChild(details, "fact-Installed size").text, "16 MiB")
+        compare(findChild(details, "fact-Downloads"), null, "unknown facts are left out")
         compare(findChild(details, "fact-License").text, "GPL-3.0")
+        // Its own README comes with the app.
+        tryCompare(details, "readmeState", "", 3000)
+        verify(details.readme.length > 3, "the README shows")
         compare(findChild(details, "fact-Version").text, "0.1.0-r11")
         compare(findChild(details, "project-url").text, "github.com/bjornwiberg/reManager")
         verify(findChild(details, "details-dependencies").text.indexOf("appload") >= 0)
+    }
+
+    // Opening the incompatible group at the end of a long list keeps the scroll position.
+    function test_openingTheIncompatibleGroupKeepsTheScroll() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", Qt.resolvedUrl("fixtures/demo.json"), false); xhr.send()
+        var list = JSON.parse(xhr.responseText).responses["PackagesService.GetPackages"]
+        var root = start({ "PackagesService.GetPackages": list })
+        var mods = findChild(root, "mods-view")
+        mods.viewMode = "list"
+        mods.mode = "all"
+        wait(200)
+        var paged = findChild(root, "discover-list"), flick = findChild(paged, "mod-list-flickable")
+        verify(paged.incompatible.length > 0, "the demo catalog has incompatible mods")
+        flick.positionViewAtEnd()
+        wait(200)
+        var y = flick.contentY
+        verify(y > 0, "scrolled down")
+        paged.toggleIncompatible()
+        wait(200)
+        verify(paged.showIncompatible)
+        compare(Math.round(flick.contentY), Math.round(y), "the scroll position is kept")
     }
 
     // An installed mod shows Installed in Discover, as on the desktop; it is removed from the Installed tab.

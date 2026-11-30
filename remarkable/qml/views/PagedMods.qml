@@ -21,6 +21,13 @@ Item {
     // Discover: the mods that do not suit this tablet come last, behind "› N incompatible", as on the desktop.
     property bool groupIncompatible: false
     property bool showIncompatible: false
+    // Opening or closing the group keeps the scroll position: a new model would put the view back at the top.
+    function toggleIncompatible() {
+        var y = flick.contentY
+        showIncompatible = !showIncompatible
+        flick.forceLayout()
+        flick.contentY = Math.max(0, Math.min(y, flick.contentHeight - flick.height))
+    }
     readonly property var usable: groupIncompatible ? items.filter(function(p) { return p.compatible !== false }) : items
     readonly property var incompatible: groupIncompatible ? items.filter(function(p) { return p.compatible === false }) : []
     readonly property var entries: incompatible.length ? usable.concat([{ __toggle: true }]).concat(showIncompatible ? incompatible : []) : usable
@@ -55,7 +62,7 @@ Item {
                 width: parent ? parent.width : 0
                 count: list.incompatible.length
                 open: list.showIncompatible
-                onToggled: list.showIncompatible = !list.showIncompatible
+                onToggled: list.toggleIncompatible()
             }
         }
         Component {
