@@ -90,7 +90,7 @@ From then on the tablet manages its own mods, and you can close the SSH session.
 
 - **Update:** download (or build) the new package, copy it over and run the same `vellum add --allow-untrusted …` (step 4). Until veManager is in the index, its Upgrades tab cannot offer updates to itself.
 - **Remove:** `vellum del vemanager`. AppLoad and your other mods stay.
-- **Coming from 1.0.0:** version 1.0.0 was called reManager on the tablet (package `remanager-appload`). Remove it first with `vellum del remanager-appload`, then install veManager as above. Your follows, stars and last result move over by themselves the first time veManager starts.
+- **Coming from 1.0.0:** version 1.0.0 was called reManager on the tablet (package `remanager-appload`). Install veManager first, as above, then remove the old package with `vellum del remanager-appload` (in the other order, removing it can take AppLoad with it, which other apps may need). Your follows, stars and last result move over by themselves the first time veManager starts.
 
 ## Testing it on your own tablet
 

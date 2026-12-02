@@ -22,7 +22,9 @@ docker run --rm --name "vemanager-apk-$$" -e CARCH="$carch" -v "$dir:/out" -v "$
 	package
 	scripts=""
 	if command -v postdeinstall >/dev/null 2>&1; then
-		{ echo "#!/bin/sh"; type postdeinstall | tail -n +2; echo "postdeinstall"; } > /build/post-deinstall
+		# The function as written in the recipe (busybox sh'"'"'s type does not print a function'"'"'s body), then a call to it.
+		{ echo "#!/bin/sh"; sed -n "/^postdeinstall() {/,/^}/p" /VELBUILD; echo "postdeinstall"; } > /build/post-deinstall
+		grep -q "^postdeinstall() {" /build/post-deinstall || { echo "no postdeinstall body in the recipe"; exit 1; }
 		scripts="--script post-deinstall:/build/post-deinstall"
 	fi
 	apk mkpkg --info "name:$pkgname" --info "version:$pkgver-r$pkgrel" --info "arch:$CARCH" --info "description:$pkgdesc" \
