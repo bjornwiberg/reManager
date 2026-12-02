@@ -74,6 +74,7 @@ Kept to the minimum, and none change behaviour on desktop, iOS or Android:
 - `scripts/fake-remarkable/systemctl` runs the fake xochitl in its own cgroup and kills that cgroup on stop, as systemd does. It falls back to the old behaviour without cgroup2.
 - `internal/vellum/metadata.go`: the `RemanagerMetadataURL` constant moves to `metadata_hosted.go` (`!remarkable`, unchanged value); `metadata_hosted_remarkable.go` leaves it empty, so the tablet keeps the embedded fallback and never contacts remanager.io.
 - `internal/httputil/useragent_remarkable.go` (new, `remarkable` only): `InitProduct`, so the tablet's User-Agent is `veManager/<version>`.
+- reManager's desktop and mobile packaging, store assets, guide and CI are deleted (`scripts/remarkable/removed-from-remanager.txt`). `scripts/remarkable/merge-remanager.sh` merges reManager's main and keeps them deleted.
 - New test files only otherwise (`integration_portflows_test.go`, `integration_backend_test.go`, `integration_install_test.go`).
 
 ## Running everything

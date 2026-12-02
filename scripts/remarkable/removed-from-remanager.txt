@@ -1,0 +1,21 @@
+# Paths of reManager's that veManager does not use: its desktop and mobile packaging, store assets, guide and CI. They are deleted on
+# this branch; scripts/remarkable/merge-remanager.sh keeps them deleted when it merges reManager's main, also for files reManager adds
+# under them later.
+build/android
+build/ios
+build/darwin
+build/windows
+build/linux
+build/docker
+build/appicon.icon
+build/appicon.png
+build/Taskfile.yml
+build/config.yml
+Taskfile.yml
+assets
+flatpak
+docs/guide
+scripts/screenshots
+.github/workflows/release.yml
+.github/workflows/guide.yml
+.github/workflows/check.yml
