@@ -1,0 +1,6 @@
+# Left out of GitHub's source archives, which veManager's Vellum recipe builds from (packages/vemanager/VELBUILD): reManager's guide
+# releases, store assets, Flatpak manifests and recorded test data are not needed to build the tablet app.
+docs/guide export-ignore
+assets export-ignore
+flatpak export-ignore
+testdata export-ignore
