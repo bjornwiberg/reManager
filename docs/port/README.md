@@ -1,6 +1,6 @@
 # veManager on the tablet (AppLoad port)
 
-veManager: a manager for Vellum mods running on the reMarkable itself, as an AppLoad app, so mods can be browsed, installed, removed and upgraded without a computer or phone. It began as a port of reManager to the tablet and was called that up to 1.0.0; from 1.1.0 it is veManager (package `vemanager`), with its own icon and User-Agent, and it no longer fetches reManager's hosted metadata (remanager.io). The milestone notes below (M0–M6) are kept as written, with the old name and paths. Version 1.1.0, tested on a reMarkable Paper Pro (OS 3.28, Qt 6.10.3). Work happens on the `port/appload` branch of a fork of `rmitchellscott/reManager`. Nothing has been proposed upstream.
+veManager: a manager for Vellum mods running on the reMarkable itself, as an AppLoad app, so mods can be browsed, installed, removed and upgraded without a computer or phone. It began as a port of reManager to the tablet and was called that up to 1.0.0; from 1.1.0 it is veManager (package `vemanager`), with its own icon and User-Agent, and it no longer fetches reManager's hosted metadata (remanager.io). The milestone notes below (M0–M6) are kept as written, with the old name and paths. Version 1.1.0, tested on a reMarkable Paper Pro (OS 3.28, Qt 6.10.3). Work happens on the `port/appload` branch of `bjornwiberg/veManager`, a fork of `rmitchellscott/reManager`. Nothing has been proposed upstream.
 
 ## For users
 

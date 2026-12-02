@@ -2,7 +2,7 @@
 
 A manager for Vellum mods that runs on your reMarkable itself: browse, install, remove and upgrade mods without a computer or phone. It is an [AppLoad](https://github.com/asivery/rm-appload) app, and uses Vellum and its catalog. It started as a port of [reManager](https://github.com/rmitchellscott/reManager) by Mitchell Scott and builds on its code, but is a separate project with its own name.
 
-![Discover](https://raw.githubusercontent.com/bjornwiberg/reManager/appload-v1.1.0/docs/port/screenshots/all.png)
+![Discover](https://raw.githubusercontent.com/bjornwiberg/veManager/appload-v1.1.0/docs/port/screenshots/all.png)
 
 ## What it does
 
@@ -12,7 +12,7 @@ A manager for Vellum mods that runs on your reMarkable itself: browse, install, 
 - **Follow** developers to see their new mods at the top of Discover.
 - **System:** automatic OS updates on or off; your OS, the newest reMarkable offers, and whether your mods have builds for it; the hashtable's state and rebuild; the tablet's model; restart the interface, rescan the library, reset the sleep screen, set the time zone, run mod commands.
 
-Changes carry on if you close the app, and through the interface restarts some mods need; the result is shown next time you open it. The full guide: [USER-GUIDE.md](https://github.com/bjornwiberg/reManager/blob/appload-v1.1.0/docs/port/USER-GUIDE.md).
+Changes carry on if you close the app, and through the interface restarts some mods need; the result is shown next time you open it. The full guide: [USER-GUIDE.md](https://github.com/bjornwiberg/veManager/blob/appload-v1.1.0/docs/port/USER-GUIDE.md).
 
 ## Opening it
 
@@ -29,4 +29,4 @@ An OS update turns mods off, this app included, until they are re-enabled: run `
 
 ## Licence and credits
 
-GPL-3.0. Based on [reManager](https://github.com/rmitchellscott/reManager) by Mitchell Scott (GPL-3.0); veManager is not made or supported by the reManager project, so please do not report its problems there. AppLoad is by asivery. Its code lives on the `port/appload` branch; how it works is in [docs/port](https://github.com/bjornwiberg/reManager/tree/appload-v1.1.0/docs/port).
+GPL-3.0. Based on [reManager](https://github.com/rmitchellscott/reManager) by Mitchell Scott (GPL-3.0); veManager is not made or supported by the reManager project, so please do not report its problems there. AppLoad is by asivery. Its code lives on the `port/appload` branch; how it works is in [docs/port](https://github.com/bjornwiberg/veManager/tree/appload-v1.1.0/docs/port).

@@ -80,7 +80,7 @@ Item {
                 "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
                 "PackagesService.GetInstalledPackagesWithVersions": { "vemanager": "0.1.0-r12", "appload": "0.6.0-r2" },
                 "Backend.LocalPackageInfo": { name: "vemanager", version: "0.1.0-r12", description: "Browse, install, remove and upgrade mods on the tablet itself, without a computer",
-                    webpage: "https://github.com/bjornwiberg/reManager", license: "GPL-3.0", size: "16 MiB", depends: ["appload"] },
+                    webpage: "https://github.com/bjornwiberg/veManager", license: "GPL-3.0", size: "16 MiB", depends: ["appload"] },
                 "PackagesService.GetPackageReleases": []
             })
             var root = createTemporaryObject(mainComponent, stage)

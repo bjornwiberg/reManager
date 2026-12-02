@@ -9,17 +9,17 @@ pkgrel=0
 upstream_author="bjornwiberg"
 category="utilities"
 pkgdesc="Browse, install, remove and upgrade mods on the tablet itself, without a computer"
-url="https://github.com/$upstream_author/reManager"
+url="https://github.com/$upstream_author/veManager"
 arch="aarch64 armv7"
 license="GPL-3.0"
 # AppLoad pulls in qt-resource-rebuilder and xovi, and carries the OS compatibility (remarkable-os) itself.
 depends="appload"
-readmeurl="https://raw.githubusercontent.com/$upstream_author/reManager/appload-v$pkgver/remarkable/README.md"
+readmeurl="https://raw.githubusercontent.com/$upstream_author/veManager/appload-v$pkgver/remarkable/README.md"
 
 source="
-vemanager-$pkgver-aarch64.tar.gz::https://github.com/$upstream_author/reManager/releases/download/appload-v$pkgver/vemanager-aarch64.tar.gz
-vemanager-$pkgver-armv7.tar.gz::https://github.com/$upstream_author/reManager/releases/download/appload-v$pkgver/vemanager-armv7.tar.gz
-LICENSE::https://raw.githubusercontent.com/$upstream_author/reManager/appload-v$pkgver/LICENSE
+vemanager-$pkgver-aarch64.tar.gz::https://github.com/$upstream_author/veManager/releases/download/appload-v$pkgver/vemanager-aarch64.tar.gz
+vemanager-$pkgver-armv7.tar.gz::https://github.com/$upstream_author/veManager/releases/download/appload-v$pkgver/vemanager-armv7.tar.gz
+LICENSE::https://raw.githubusercontent.com/$upstream_author/veManager/appload-v$pkgver/LICENSE
 "
 
 # One tarball per architecture (scripts/remarkable/package.sh out arm64|arm): Paper Pro and Paper Pro Move are aarch64, rM1 and rM2 armv7.

@@ -64,3 +64,6 @@ build/android/overlay.json
 # User guide build outputs, published by guide.yml
 docs/guide/reManager User Guide.epub
 docs/guide/reManager User Guide.pdf
+
+# veManager build outputs (scripts/remarkable/package.sh)
+build/remarkable-*/

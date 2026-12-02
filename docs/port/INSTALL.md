@@ -14,13 +14,13 @@ First target: reMarkable Paper Pro. The same steps work for the reMarkable 1 and
 
 ### 1. Get the package
 
-**Download it** from the [v1.1.0 release](https://github.com/bjornwiberg/reManager/releases/tag/appload-v1.1.0): `vemanager-1.1.0-r0-aarch64.apk` for a Paper Pro or Paper Pro Move, `vemanager-1.1.0-r0-armv7.apk` for a reMarkable 1 or 2.
+**Download it** from the [v1.1.0 release](https://github.com/bjornwiberg/veManager/releases/tag/appload-v1.1.0): `vemanager-1.1.0-r0-aarch64.apk` for a Paper Pro or Paper Pro Move, `vemanager-1.1.0-r0-armv7.apk` for a reMarkable 1 or 2.
 
 **Or build it yourself.** You need Git, Go 1.26, Node.js with npm, and Docker (running). On a Mac or Linux:
 
 ```sh
-git clone -b appload-v1.1.0 https://github.com/bjornwiberg/reManager.git
-cd reManager
+git clone -b appload-v1.1.0 https://github.com/bjornwiberg/veManager.git
+cd veManager
 scripts/prepare-wails-fork.sh          # once: patches the Wails dependency
 (cd frontend && npm ci)                # once: the frontend logic the tablet app shares
 VERSION=1.1.0 scripts/remarkable/package.sh   # the app, built and checked

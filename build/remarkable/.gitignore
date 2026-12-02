@@ -1,4 +1,5 @@
 backend/
+vemanager/
 remanager/
 *.tar.gz
 *.apk

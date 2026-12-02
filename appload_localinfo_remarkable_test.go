@@ -12,7 +12,7 @@ const vellumInfoSample = `vemanager-0.1.0-r11 description:
 Browse, install, remove and upgrade mods on the tablet itself, without a computer
 
 vemanager-0.1.0-r11 webpage:
-https://github.com/bjornwiberg/reManager
+https://github.com/bjornwiberg/veManager
 
 vemanager-0.1.0-r11 installed size:
 16 MiB
@@ -32,7 +32,7 @@ GPL-3.0
 
 func TestParseVellumInfo(t *testing.T) {
 	info := parseVellumInfo("vemanager", vellumInfoSample)
-	if info.Version != "0.1.0-r11" || info.Webpage != "https://github.com/bjornwiberg/reManager" || info.License != "GPL-3.0" || info.Size != "16 MiB" {
+	if info.Version != "0.1.0-r11" || info.Webpage != "https://github.com/bjornwiberg/veManager" || info.License != "GPL-3.0" || info.Size != "16 MiB" {
 		t.Errorf("parsed %+v", info)
 	}
 	if info.Description != "Browse, install, remove and upgrade mods on the tablet itself, without a computer" {

@@ -507,7 +507,7 @@ TestCase {
         var root = start({
             "PackagesService.GetInstalledPackagesWithVersions": installed,
             "Backend.LocalPackageInfo": { name: "vemanager", version: "0.1.0-r11", description: "Browse, install, remove and upgrade mods on the tablet itself, without a computer",
-                webpage: "https://github.com/bjornwiberg/reManager", license: "GPL-3.0", size: "16 MiB", depends: ["appload"] },
+                webpage: "https://github.com/bjornwiberg/veManager", license: "GPL-3.0", size: "16 MiB", depends: ["appload"] },
             "PackagesService.GetPackageReleases": []
         })
         tryVerify(function() { return app(root).installed["vemanager"] !== undefined }, 3000)
@@ -523,7 +523,7 @@ TestCase {
         tryCompare(details, "readmeState", "", 3000)
         verify(details.readme.length > 3, "the README shows")
         compare(findChild(details, "fact-Version").text, "0.1.0-r11")
-        compare(findChild(details, "project-url").text, "github.com/bjornwiberg/reManager")
+        compare(findChild(details, "project-url").text, "github.com/bjornwiberg/veManager")
         verify(findChild(details, "details-dependencies").text.indexOf("appload") >= 0)
     }
 
