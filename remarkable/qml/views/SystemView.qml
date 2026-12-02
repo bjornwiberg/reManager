@@ -221,7 +221,7 @@ Item {
                         }
                         Label {
                             size: 15; muted: true; width: parent.width
-                            text: (modelData.reason === "pre-apply" ? "Before changes" : modelData.reason === "known-good" ? "After changes that worked" : "Taken by hand")
+                            text: (modelData.reason === "pre-apply" ? "Before changes" : modelData.reason === "pre-restore" ? "Before restoring" : modelData.reason === "known-good" ? "After changes that worked" : "Taken by hand")
                                 + " · " + modelData.mods + (modelData.mods === 1 ? " mod" : " mods") + (modelData.otherOS ? " · other OS version" : "")
                         }
                     }

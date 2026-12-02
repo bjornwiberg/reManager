@@ -363,3 +363,24 @@ func TestRestoreFailsAndPutsTheWorldBackWhenApkRefuses(t *testing.T) {
 		t.Fatalf("world = %q, want it put back to %q", world, before)
 	}
 }
+
+func TestTheSnapshotBeingRestoredIsNotPruned(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	oldest, _ := s.Create(context.Background(), "manual", nil)
+	for i := 0; i < 4; i++ {
+		f.now = f.now.Add(time.Hour)
+		s.Create(context.Background(), "pre-apply", nil)
+	}
+	s.Hold(oldest.ID)
+	f.now = f.now.Add(time.Hour)
+	s.Create(context.Background(), "pre-restore", nil)
+	if _, err := s.Get(oldest.ID); err != nil {
+		t.Fatalf("the held snapshot was pruned: %v", err)
+	}
+	s.Hold("")
+	s.Prune()
+	if _, err := s.Get(oldest.ID); err == nil {
+		t.Fatal("once released, the oldest beyond the five kept is pruned")
+	}
+}

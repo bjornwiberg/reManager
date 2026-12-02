@@ -80,7 +80,7 @@ type Package struct {
 type Snapshot struct {
 	ID        string    `json:"id"`
 	Created   time.Time `json:"created"`
-	Reason    string    `json:"reason"` // pre-apply, manual, known-good
+	Reason    string    `json:"reason"` // pre-apply, pre-restore, manual, known-good
 	OS        string    `json:"os"`     // remarkable-os version
 	Device    string    `json:"device"` // the device package (rmpp, rm2, …)
 	World     []string  `json:"world"`
@@ -107,9 +107,16 @@ type Change struct {
 func (d Diff) Empty() bool { return len(d.Install) == 0 && len(d.Remove) == 0 }
 
 // Store is the snapshots on the tablet.
-type Store struct{ c Config }
+type Store struct {
+	c Config
+	// held is a snapshot Prune keeps whatever its age: the one being restored, while the snapshot taken just before is made.
+	held string
+}
 
-func New(c Config) *Store { return &Store{c} }
+// Hold keeps the snapshot id from being pruned until Hold("").
+func (s *Store) Hold(id string) { s.held = id }
+
+func New(c Config) *Store { return &Store{c: c} }
 
 func (s *Store) storeDir() string { return filepath.Join(s.c.Dir, "store") }
 
@@ -402,7 +409,7 @@ func (s *Store) Prune() {
 	kept := 0
 	used := map[string]bool{}
 	for _, snap := range s.List() {
-		if !snap.KnownGood {
+		if !snap.KnownGood && snap.ID != s.held {
 			if kept >= s.c.Keep {
 				os.RemoveAll(filepath.Join(s.c.Dir, snap.ID))
 				continue

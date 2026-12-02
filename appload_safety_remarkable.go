@@ -415,9 +415,17 @@ func (b *appLoadBridge) callSafety(method string, args []json.RawMessage) (any, 
 	case "Backend.RestoreSnapshot":
 		id := stringArg()
 		return s.startJob("restore", func(ctx context.Context, progress func(string)) (string, []string, error) {
-			snap, err := s.store().Get(id)
+			st := s.store()
+			snap, err := st.Get(id)
 			if err != nil {
 				return "", nil, err
+			}
+			// The mods as they are now, so the restore itself can be undone ("Before restoring").
+			st.Hold(snap.ID)
+			defer func() { st.Hold(""); st.Prune() }()
+			progress("Saving your current mods first, so this can be undone")
+			if _, err := st.Create(ctx, "pre-restore", progress); err != nil {
+				return snap.ID, nil, fmt.Errorf("could not save your current mods first: %w", err)
 			}
 			// The interface restarts at the end, which closes veManager: say so, and give the dialog time to show on e-ink first.
 			progress("veManager closes in a moment while the interface restarts; you may need to unlock the tablet. Open veManager again to see the result")
@@ -426,7 +434,7 @@ func (b *appLoadBridge) callSafety(method string, args []json.RawMessage) (any, 
 				return snap.ID, nil, ctx.Err()
 			case <-time.After(4 * time.Second):
 			}
-			notes, err := s.store().Restore(ctx, snap, false, progress)
+			notes, err := st.Restore(ctx, snap, false, progress)
 			return snap.ID, notes, err
 		})
 	case "Backend.LastSnapshotJob":

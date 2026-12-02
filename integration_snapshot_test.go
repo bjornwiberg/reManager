@@ -40,6 +40,7 @@ func TestPortSnapshotRestoresOverSSH(t *testing.T) {
 	if !strings.Contains(out, "Took snapshot") {
 		t.Fatalf("snapshot create:\n%s", out)
 	}
+	id := strings.Fields(out[strings.Index(out, "Took snapshot")+len("Took snapshot"):])[0]
 	// Then: the mod upgraded, another one added.
 	extra := otherPlainMod(t, app, name)
 	modsVellum(t, tablet, "add -u "+name)
@@ -49,11 +50,11 @@ func TestPortSnapshotRestoresOverSSH(t *testing.T) {
 		t.Fatalf("arranging the changes: %s at %q, %s at %q", name, versions[name], extra, versions[extra])
 	}
 
-	show := tablet.run(snapshotCmd + "show last 2>&1")
+	show := tablet.run(snapshotCmd + "show " + id + " 2>&1")
 	if !strings.Contains(show, "change   "+name) || !strings.Contains(show, "remove   "+extra) {
 		t.Fatalf("snapshot show:\n%s", show)
 	}
-	out = tablet.run(snapshotCmd + "restore last 2>&1")
+	out = tablet.run(snapshotCmd + "restore " + id + " 2>&1")
 	if !strings.Contains(out, "Restored") {
 		t.Fatalf("snapshot restore:\n%s", out)
 	}
@@ -69,8 +70,15 @@ func TestPortSnapshotRestoresOverSSH(t *testing.T) {
 	if fields(worldAfter) != fields(worldBefore) {
 		t.Errorf("world after the restore:\n%s\nwant:\n%s", worldAfter, worldBefore)
 	}
-	if again := tablet.run(snapshotCmd + "show last 2>&1"); !strings.Contains(again, "No changes") {
+	if again := tablet.run(snapshotCmd + "show " + id + " 2>&1"); !strings.Contains(again, "No changes") {
 		t.Errorf("after the restore, show says:\n%s", again)
+	}
+	// The mods from just before the restore were saved, so the restore can be undone.
+	if list := tablet.run(snapshotCmd + "list 2>&1"); !strings.Contains(list, "pre-restore") {
+		t.Errorf("no snapshot from before the restore:\n%s", list)
+	}
+	if undo := tablet.run(snapshotCmd + "show last 2>&1"); !strings.Contains(undo, "remove   "+extra) && !strings.Contains(undo, "install  "+extra) {
+		t.Errorf("the snapshot from before the restore should bring %s back:\n%s", extra, undo)
 	}
 }
 

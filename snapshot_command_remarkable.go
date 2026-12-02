@@ -95,7 +95,13 @@ func runSnapshotCommand(args []string) error {
 			return nil
 		}
 		printDiff(d)
+		store.Hold(s.ID)
+		if _, err := store.Create(ctx, "pre-restore", progress); err != nil {
+			fmt.Println("Note: could not save the current mods first: " + err.Error())
+		}
 		notes, err := store.Restore(ctx, s, true, progress)
+		store.Hold("")
+		store.Prune()
 		for _, n := range notes {
 			fmt.Println("Note: " + n)
 		}
