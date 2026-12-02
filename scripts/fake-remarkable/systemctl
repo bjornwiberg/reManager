@@ -77,7 +77,12 @@ case "$verb" in
     touch /fake/rebooted
     kill -TERM 1 ;;
   show)
-    if [ "$(unit_name "${!#}")" = xochitl ]; then pid=$(pidof -s xochitl); echo "${pid:-0}"; fi ;;
+    # veManager's interface check asks for the automatic restart count (crashes and watchdog kills, which a test raises in
+    # $state/xochitl.nrestarts) and the state.
+    if [[ " $* " == *" NRestarts "* ]]; then
+      echo "NRestarts=$(cat "$state/xochitl.nrestarts" 2>/dev/null || echo 0)"
+      if is_active xochitl; then echo "ActiveState=active"; else echo "ActiveState=inactive"; fi
+    elif [ "$(unit_name "${!#}")" = xochitl ]; then pid=$(pidof -s xochitl); echo "${pid:-0}"; fi ;;
   cat)
     u=$(unit_name "$1")
     cat "/usr/lib/systemd/system/$u.service" "/etc/systemd/system/$u.service.d/"*.conf 2>/dev/null ;;

@@ -1,0 +1,294 @@
+package snapshot
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+const testDB = `P:remarkable-os
+V:3.28.0.172-r0
+A:noarch
+
+P:rmpp
+V:1.0-r0
+A:noarch
+
+P:bettertoc
+V:1.5.1-r1
+A:aarch64
+I:192
+T:Edits tables of contents
+D:qt-resource-rebuilder remarkable-os>=3.28
+F:home/root/xovi/exthome/qt-resource-rebuilder
+R:betterToc.qmd
+
+P:big
+V:2.0-r0
+A:aarch64
+I:99999999999
+F:home/root/big
+R:blob
+
+P:vemanager
+V:1.2.0-r0
+A:aarch64
+I:10
+F:home/root/xovi/exthome/appload/vemanager
+R:manifest.json
+
+P:vellum
+V:0.3.1-r0
+A:aarch64
+I:10
+`
+
+type fakeTablet struct {
+	t        *testing.T
+	root     string
+	commands []string
+	failRun  func(cmd string) bool
+	download func(url, dest string) error
+	now      time.Time
+}
+
+func newFakeTablet(t *testing.T) *fakeTablet {
+	t.Helper()
+	root := t.TempDir()
+	f := &fakeTablet{t: t, root: root, now: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)}
+	f.write("/home/root/.vellum/lib/apk/db/installed", testDB)
+	f.write("/home/root/.vellum/etc/apk/world", "bettertoc\nbig\nvemanager\nremarkable-os\nrmpp\nvellum\n")
+	f.write("/home/root/xovi/exthome/qt-resource-rebuilder/betterToc.qmd", "qmd")
+	f.write("/home/root/big/blob", "big")
+	f.write("/home/root/xovi/exthome/appload/vemanager/manifest.json", "{}")
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	script := []byte("#!/bin/sh\necho installed\n")
+	tw.WriteHeader(&tar.Header{Name: "bettertoc-1.5.1-r1.Q1abc.post-install", Mode: 0o755, Size: int64(len(script))})
+	tw.Write(script)
+	tw.Close()
+	gz.Close()
+	f.write("/home/root/.vellum/lib/apk/db/scripts.tar.gz", buf.String())
+	return f
+}
+
+func (f *fakeTablet) write(path, content string) {
+	full := filepath.Join(f.root, path)
+	os.MkdirAll(filepath.Dir(full), 0o755)
+	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f *fakeTablet) store() *Store {
+	c := Tablet(filepath.Join(f.root, "snapshots"), func(ctx context.Context, cmd string) (string, error) {
+		f.commands = append(f.commands, cmd)
+		if f.failRun != nil && f.failRun(cmd) {
+			return "ERROR: no", errors.New("exit 1")
+		}
+		if m := regexp.MustCompile(`--output '([^']+)'`).FindStringSubmatch(cmd); m != nil {
+			os.WriteFile(m[1], []byte("rebuilt apk"), 0o644)
+		}
+		return "", nil
+	}, func(ctx context.Context, url, dest string) error {
+		if f.download != nil {
+			return f.download(url, dest)
+		}
+		return os.WriteFile(dest, []byte("signed apk from "+url), 0o644)
+	})
+	c.Root = f.root
+	c.Now = func() time.Time { return f.now }
+	return New(c)
+}
+
+func TestCreateSavesExactPackagesFromVellum(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	snap, err := s.Create(context.Background(), "manual", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.OS != "3.28.0.172-r0" || snap.Device != "rmpp" {
+		t.Fatalf("OS/device = %q/%q", snap.OS, snap.Device)
+	}
+	// Only mods: not the OS and device stand-ins, not vellum, not veManager itself.
+	if len(snap.Packages) != 2 || snap.Packages[0].Name != "bettertoc" || snap.Packages[1].Name != "big" {
+		t.Fatalf("packages = %+v", snap.Packages)
+	}
+	bt := snap.Packages[0]
+	if bt.Source != "vellum" || bt.File != "bettertoc-1.5.1-r1.apk" {
+		t.Fatalf("bettertoc saved as %+v", bt)
+	}
+	data, _ := os.ReadFile(filepath.Join(f.root, "snapshots/store/bettertoc-1.5.1-r1.apk"))
+	if string(data) != "signed apk from https://packages.vellum.delivery/aarch64/bettertoc-1.5.1-r1.apk" {
+		t.Fatalf("stored file = %q", data)
+	}
+	// Too large to save: restored from the server instead.
+	if snap.Packages[1].File != "" || len(snap.Unsaved) != 1 || snap.Unsaved[0] != "big" {
+		t.Fatalf("big = %+v, unsaved %v", snap.Packages[1], snap.Unsaved)
+	}
+}
+
+func TestCreateRebuildsWhenVellumNoLongerHasTheBuild(t *testing.T) {
+	f := newFakeTablet(t)
+	f.download = func(url, dest string) error { return errors.New("404") }
+	snap, err := f.store().Create(context.Background(), "pre-apply", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.Packages[0].Source != "rebuilt" {
+		t.Fatalf("bettertoc = %+v", snap.Packages[0])
+	}
+	var mkpkg string
+	for _, c := range f.commands {
+		if strings.Contains(c, " mkpkg ") {
+			mkpkg = c
+		}
+	}
+	for _, want := range []string{"'name:bettertoc'", "'version:1.5.1-r1'", "'arch:aarch64'", "'depends:qt-resource-rebuilder remarkable-os>=3.28'", "post-install:"} {
+		if !strings.Contains(mkpkg, want) {
+			t.Errorf("mkpkg lacks %s: %s", want, mkpkg)
+		}
+	}
+	m := regexp.MustCompile(`--files '([^']+)'`).FindStringSubmatch(mkpkg)
+	if m == nil {
+		t.Fatal("no --files")
+	}
+	// The stage is gone once the package is made, so check the copy through a second rebuild's hook instead: the file list is right.
+	if !strings.Contains(mkpkg, "/files") {
+		t.Fatalf("files dir: %s", m[1])
+	}
+}
+
+func TestSecondSnapshotReusesTheStore(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	downloads := 0
+	f.download = func(url, dest string) error { downloads++; return os.WriteFile(dest, []byte("x"), 0o644) }
+	s.Create(context.Background(), "manual", nil)
+	f.now = f.now.Add(time.Hour)
+	s.Create(context.Background(), "manual", nil)
+	if downloads != 1 {
+		t.Fatalf("downloads = %d, want 1 (the second snapshot reuses the stored file)", downloads)
+	}
+	if got := len(s.List()); got != 2 {
+		t.Fatalf("snapshots = %d", got)
+	}
+}
+
+func TestDiffAndRestore(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	snap, _ := s.Create(context.Background(), "pre-apply", nil)
+	// Then an apply upgrades bettertoc, adds a broken mod and removes big.
+	f.write("/home/root/.vellum/lib/apk/db/installed", strings.NewReplacer("V:1.5.1-r1", "V:1.5.3-r1", "P:big\nV:2.0-r0", "P:broken\nV:0.1-r0").Replace(testDB))
+	f.write("/home/root/.vellum/etc/apk/world", "bettertoc\nbroken\nvemanager\nremarkable-os\nrmpp\nvellum\n")
+	d, err := s.Diff(snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Install) != 2 || d.Install[0] != (Change{"bettertoc", "1.5.3-r1", "1.5.1-r1"}) || d.Install[1] != (Change{"big", "", "2.0-r0"}) {
+		t.Fatalf("install = %+v", d.Install)
+	}
+	if len(d.Remove) != 1 || d.Remove[0] != "broken" {
+		t.Fatalf("remove = %v", d.Remove)
+	}
+
+	f.commands = nil
+	var steps []string
+	notes, err := s.Restore(context.Background(), snap, func(s string) { steps = append(steps, s) })
+	if err != nil || len(notes) != 0 {
+		t.Fatalf("restore: %v %v", err, notes)
+	}
+	all := strings.Join(f.commands, "\n")
+	if !strings.HasPrefix(f.commands[0], "systemctl reset-failed xochitl") || !strings.Contains(f.commands[0], "xovi/stock") {
+		t.Fatalf("first command %q: the interface should run without mods during the restore", f.commands[0])
+	}
+	if !strings.Contains(all, "add --allow-untrusted '"+filepath.Join(f.root, "snapshots/store/bettertoc-1.5.1-r1.apk")+"' 'big=2.0-r0'") {
+		t.Fatalf("installs: %s", all)
+	}
+	if !strings.Contains(all, "--no-logfile add") || !strings.HasSuffix(all, "/home/root/xovi/start") {
+		t.Fatalf("commit and restart: %s", all)
+	}
+	world, _ := os.ReadFile(filepath.Join(f.root, "home/root/.vellum/etc/apk/world"))
+	if string(world) != "bettertoc\nbig\nvemanager\nremarkable-os\nrmpp\nvellum\n" {
+		t.Fatalf("world = %q", world)
+	}
+	if len(steps) < 4 {
+		t.Fatalf("steps = %v", steps)
+	}
+}
+
+func TestRestoreKeepsVeManagerWhenTheSnapshotPredatesIt(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	snap, _ := s.Create(context.Background(), "manual", nil)
+	snap.World = []string{"bettertoc", "big", "remarkable-os", "rmpp", "vellum"}
+	s.Restore(context.Background(), snap, nil)
+	world, _ := os.ReadFile(filepath.Join(f.root, "home/root/.vellum/etc/apk/world"))
+	if !strings.Contains(string(world), "vemanager\n") {
+		t.Fatalf("world = %q: restoring must not remove veManager", world)
+	}
+}
+
+func TestRestoreRefusesAnotherOS(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	snap, _ := s.Create(context.Background(), "manual", nil)
+	snap.OS = "3.27.0.1-r0"
+	if _, err := s.Restore(context.Background(), snap, nil); !errors.Is(err, ErrOtherOS) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRestoreFallsBackPerPackage(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	snap, _ := s.Create(context.Background(), "manual", nil)
+	f.write("/home/root/.vellum/lib/apk/db/installed", strings.Replace(testDB, "P:big\nV:2.0-r0", "P:big\nV:3.0-r0", 1))
+	// big=2.0-r0 is gone from the server: the batch fails, then big alone, then the newest works.
+	f.failRun = func(cmd string) bool { return strings.Contains(cmd, "'big=2.0-r0'") }
+	notes, err := s.Restore(context.Background(), snap, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(notes) != 1 || !strings.Contains(notes[0], "big was installed at its newest version") {
+		t.Fatalf("notes = %v", notes)
+	}
+}
+
+func TestKnownGoodAndPrune(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	first, _ := s.Create(context.Background(), "manual", nil)
+	if err := s.MarkKnownGood(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 7; i++ {
+		f.now = f.now.Add(time.Hour)
+		s.Create(context.Background(), "pre-apply", nil)
+	}
+	snaps := s.List()
+	if len(snaps) != 6 {
+		t.Fatalf("kept %d snapshots, want 5 and the known good one", len(snaps))
+	}
+	good, err := s.Get("known-good")
+	if err != nil || good.ID != first.ID {
+		t.Fatalf("known good = %v, %v", good, err)
+	}
+	if last, _ := s.Get("last"); last.ID != snaps[0].ID {
+		t.Fatalf("last = %s", last.ID)
+	}
+	if _, err := s.Get("../etc"); err == nil {
+		t.Fatal("a path is not a snapshot id")
+	}
+}

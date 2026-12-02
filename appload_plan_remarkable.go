@@ -57,6 +57,8 @@ type planDoneEvent struct {
 	Done       []string   `json:"done"`
 	StartedAt  time.Time  `json:"startedAt"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+	// Safety is the snapshot taken first and the interface check after (appload_safety_remarkable.go).
+	Safety *planSafety `json:"safety,omitempty"`
 }
 
 // runningPlan is the plan in progress, as Backend.Status shows it.
@@ -79,6 +81,8 @@ type planRunner struct {
 	current *runningPlan
 	last    *planDoneEvent
 	waiters map[string]chan phaseResult
+	// checking is set while the interface is watched after a plan; no new plan starts meanwhile.
+	checking bool
 }
 
 // phaseResult is a phase's op:done, and whether the backend cancelled it for reporting nothing (watchStalls).
@@ -94,6 +98,11 @@ func newPlanRunner(b *appLoadBridge, lastPath string) *planRunner {
 			var done planDoneEvent
 			if json.Unmarshal(data, &done) == nil && done.PlanID != "" {
 				p.last = &done
+				// The daemon stopped while it was checking the interface (a reboot, say): the check never finished.
+				if done.Safety != nil && (done.Safety.Health == "checking" || done.Safety.Health == "rolling-back") {
+					done.Safety.Health = "interrupted"
+					done.Safety.Message = "The check of the interface after these changes was interrupted, for example by a restart of the tablet. If something is wrong, restore the snapshot from before them in System."
+				}
 			}
 		}
 	}
@@ -140,7 +149,7 @@ func (p *planRunner) clearLast() {
 func (p *planRunner) running() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.current != nil
+	return p.current != nil || p.checking
 }
 
 var errPlanRunning = errors.New("changes are already being applied")
@@ -153,7 +162,14 @@ func (p *planRunner) start(req planRequest) (string, error) {
 	if req.Device == "" {
 		return "", errors.New("the plan names no device")
 	}
+	if p.b.safety != nil && p.b.safety.busy() {
+		return "", errors.New("a snapshot is being taken or restored; try again when it has finished")
+	}
 	p.mu.Lock()
+	if p.checking {
+		p.mu.Unlock()
+		return "", errors.New("veManager is checking that the interface works after the last changes; try again in a few minutes")
+	}
 	if p.current != nil {
 		p.mu.Unlock()
 		return "", errPlanRunning
@@ -205,6 +221,11 @@ func (p *planRunner) run(id string, req planRequest) {
 	done.StartedAt = p.current.StartedAt
 	p.mu.Unlock()
 
+	baseline := 0
+	if p.b.safety != nil {
+		done.Safety, baseline = p.b.safety.before(id)
+	}
+
 	for _, phase := range p.phases(req) {
 		if len(phase.names) == 0 {
 			continue
@@ -250,13 +271,37 @@ func (p *planRunner) run(id string, req planRequest) {
 
 	now := time.Now()
 	done.FinishedAt = &now
+	check := done.Safety != nil && done.Safety.Health == "checking"
+	if check && len(done.Done) == 0 && done.Outcome != "failed" {
+		// Nothing was changed, so there is nothing to check.
+		done.Safety.Health, check = "not-needed", false
+	}
 	p.mu.Lock()
 	p.current = nil
 	p.last = &done
+	p.checking = check
 	p.mu.Unlock()
 	p.save(&done)
 	p.b.DispatchWailsEvent(&application.CustomEvent{Name: eventPlanDone, Data: done})
 	log.Printf("plan %s %s", id, done.Outcome)
+	if check {
+		go func() {
+			p.b.safety.after(id, done.Safety, baseline, func() {
+				p.mu.Lock()
+				copied := done
+				safetyCopy := *done.Safety
+				copied.Safety = &safetyCopy
+				p.last = &copied
+				p.mu.Unlock()
+				p.save(&copied)
+				p.b.DispatchWailsEvent(&application.CustomEvent{Name: eventPlanSafety, Data: copied})
+				log.Printf("plan %s safety %s", id, safetyCopy.Health)
+			})
+			p.mu.Lock()
+			p.checking = false
+			p.mu.Unlock()
+		}()
+	}
 }
 
 // runPhase starts the phase's operation through the bridge, so it is tracked like a frontend's call, and waits for its op:done.

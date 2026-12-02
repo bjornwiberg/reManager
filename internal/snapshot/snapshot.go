@@ -1,0 +1,607 @@
+// Package snapshot keeps veManager's known good sets of mods on the tablet: which Vellum packages were installed, at which versions,
+// with the package files needed to put exactly that set back. See docs/port/M7-snapshots.md.
+//
+// A snapshot saves each installed package's file into a store shared by all snapshots: the signed file from Vellum's server for that
+// exact version (Vellum keeps old versions there, but not on the tablet: it empties its cache after every install), or, when that build
+// is gone or the server cannot be reached, a package rebuilt from the installed files with apk mkpkg. Restoring installs the saved files,
+// puts the snapshot's world file back and lets apk remove what the snapshot did not have.
+package snapshot
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+// Runner runs a shell script on the tablet and returns its combined output.
+type Runner func(ctx context.Context, script string) (string, error)
+
+// Downloader saves url to dest.
+type Downloader func(ctx context.Context, url, dest string) error
+
+// Config says where things are. Paths are absolute on the tablet; Root prefixes them for reading files (tests use a temporary root).
+type Config struct {
+	Dir        string // where snapshots and the package store live
+	Root       string // filesystem root the installed files are read from ("/" on the tablet)
+	VellumRoot string // Vellum's apk root
+	Vellum     string // the vellum command
+	Apk        string // Vellum's apk (apk.vellum), for mkpkg and committing the world file
+	Repo       string // Vellum's package server
+	MaxTotal   int64  // the store's size limit
+	MaxPackage int64  // packages larger than this are not saved; a restore takes them from the server
+	Keep       int    // snapshots kept apart from the known good one
+	Run        Runner
+	Download   Downloader
+	Now        func() time.Time
+}
+
+// Tablet is the configuration on a reMarkable, with dir for the snapshots.
+func Tablet(dir string, run Runner, download Downloader) Config {
+	return Config{
+		Dir:        dir,
+		Root:       "/",
+		VellumRoot: "/home/root/.vellum",
+		Vellum:     "/home/root/.vellum/bin/vellum",
+		Apk:        "/home/root/.vellum/bin/apk.vellum",
+		Repo:       "https://packages.vellum.delivery",
+		MaxTotal:   500 << 20,
+		MaxPackage: 50 << 20,
+		Keep:       5,
+		Run:        run,
+		Download:   download,
+		Now:        time.Now,
+	}
+}
+
+// Self is veManager's own package: a restore never removes or changes it, so it cannot take itself away mid-restore.
+const Self = "vemanager"
+
+// Package is one installed package in a snapshot.
+type Package struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	// File is the saved package in the store, or empty when it was not saved (too large, or neither downloadable nor rebuildable).
+	File string `json:"file,omitempty"`
+	// Source is how File was made: "vellum" (the signed file from Vellum's server) or "rebuilt" (from the installed files).
+	Source string `json:"source,omitempty"`
+}
+
+// Snapshot is a set of installed packages at one moment.
+type Snapshot struct {
+	ID        string    `json:"id"`
+	Created   time.Time `json:"created"`
+	Reason    string    `json:"reason"` // pre-apply, manual, known-good
+	OS        string    `json:"os"`     // remarkable-os version
+	Device    string    `json:"device"` // the device package (rmpp, rm2, …)
+	World     []string  `json:"world"`
+	Packages  []Package `json:"packages"`
+	KnownGood bool      `json:"knownGood"`
+	// Unsaved names packages that could not be saved; a restore takes them from Vellum's server, possibly as a newer build.
+	Unsaved []string `json:"unsaved,omitempty"`
+}
+
+// Diff is what restoring a snapshot changes.
+type Diff struct {
+	Install []Change `json:"install"` // missing or at another version
+	Remove  []string `json:"remove"`  // installed now, not in the snapshot
+}
+
+// Change is a package to install at the snapshot's version.
+type Change struct {
+	Name string `json:"name"`
+	From string `json:"from,omitempty"` // the version installed now, if any
+	To   string `json:"to"`
+}
+
+// Empty reports whether restoring changes nothing.
+func (d Diff) Empty() bool { return len(d.Install) == 0 && len(d.Remove) == 0 }
+
+// Store is the snapshots on the tablet.
+type Store struct{ c Config }
+
+func New(c Config) *Store { return &Store{c} }
+
+func (s *Store) storeDir() string { return filepath.Join(s.c.Dir, "store") }
+
+func (s *Store) host(path string) string { return filepath.Join(s.c.Root, path) }
+
+// devicePackages are the virtual packages Vellum keeps in its local repository for the tablet's model.
+var devicePackages = map[string]bool{"rm1": true, "rm2": true, "rmpp": true, "rmppm": true, "rmppure": true}
+
+// managed reports whether a package is restored at all: not the OS and device stand-ins from Vellum's local repository, not Vellum
+// itself (vellum update handles it), not veManager.
+func managed(name string) bool {
+	return name != "remarkable-os" && !devicePackages[name] && name != "vellum" && !strings.HasPrefix(name, "vellum-") && name != Self
+}
+
+// installed reads Vellum's installed database.
+func (s *Store) installed() ([]installedPackage, error) {
+	data, err := os.ReadFile(s.host(filepath.Join(s.c.VellumRoot, "lib/apk/db/installed")))
+	if err != nil {
+		return nil, fmt.Errorf("reading Vellum's installed packages: %w", err)
+	}
+	return parseInstalled(string(data)), nil
+}
+
+func (s *Store) world() ([]string, error) {
+	data, err := os.ReadFile(s.host(filepath.Join(s.c.VellumRoot, "etc/apk/world")))
+	if err != nil {
+		return nil, fmt.Errorf("reading Vellum's world file: %w", err)
+	}
+	return strings.Fields(string(data)), nil
+}
+
+// Create takes a snapshot of what is installed now.
+func (s *Store) Create(ctx context.Context, reason string, progress func(string)) (*Snapshot, error) {
+	if progress == nil {
+		progress = func(string) {}
+	}
+	pkgs, err := s.installed()
+	if err != nil {
+		return nil, err
+	}
+	world, err := s.world()
+	if err != nil {
+		return nil, err
+	}
+	now := s.c.Now().UTC()
+	snap := &Snapshot{ID: now.Format("20060102T150405.000Z") + "-" + reason, Created: now, Reason: reason, World: world, KnownGood: reason == "known-good"}
+	if err := os.MkdirAll(s.storeDir(), 0o700); err != nil {
+		return nil, err
+	}
+	scripts := s.scripts()
+	for _, p := range pkgs {
+		switch {
+		case p.name == "remarkable-os":
+			snap.OS = p.version
+		case devicePackages[p.name]:
+			snap.Device = p.name
+		}
+		if !managed(p.name) {
+			continue
+		}
+		entry := Package{Name: p.name, Version: p.version}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		file, source := s.save(ctx, p, scripts, progress)
+		entry.File, entry.Source = file, source
+		if file == "" {
+			snap.Unsaved = append(snap.Unsaved, p.name)
+		}
+		snap.Packages = append(snap.Packages, entry)
+	}
+	if err := s.write(snap); err != nil {
+		return nil, err
+	}
+	s.Prune()
+	return snap, nil
+}
+
+// save makes sure the store has p's file and returns its name and how it was made.
+func (s *Store) save(ctx context.Context, p installedPackage, scripts map[string][]scriptFile, progress func(string)) (string, string) {
+	file := p.name + "-" + p.version + ".apk"
+	path := filepath.Join(s.storeDir(), file)
+	if source, err := os.ReadFile(path + ".source"); err == nil {
+		if _, err := os.Stat(path); err == nil {
+			return file, strings.TrimSpace(string(source))
+		}
+	}
+	if p.installedSize > s.c.MaxPackage {
+		return "", ""
+	}
+	if s.storeSize()+p.installedSize > s.c.MaxTotal {
+		s.Prune()
+		if s.storeSize()+p.installedSize > s.c.MaxTotal {
+			return "", ""
+		}
+	}
+	tmp := path + ".part"
+	defer os.Remove(tmp)
+	progress("Saving " + p.name + " " + p.version)
+	if s.c.Download != nil && p.arch != "" {
+		url := fmt.Sprintf("%s/%s/%s", strings.TrimRight(s.c.Repo, "/"), p.arch, file)
+		if err := s.c.Download(ctx, url, tmp); err == nil {
+			if os.Rename(tmp, path) == nil {
+				os.WriteFile(path+".source", []byte("vellum"), 0o600)
+				return file, "vellum"
+			}
+		}
+	}
+	if err := s.rebuild(ctx, p, scripts[p.name+"-"+p.version], tmp); err == nil {
+		if os.Rename(tmp, path) == nil {
+			os.WriteFile(path+".source", []byte("rebuilt"), 0o600)
+			return file, "rebuilt"
+		}
+	}
+	return "", ""
+}
+
+// rebuild packs p's installed files, metadata and scripts into an unsigned package with apk mkpkg.
+func (s *Store) rebuild(ctx context.Context, p installedPackage, scripts []scriptFile, out string) error {
+	stage, err := os.MkdirTemp(s.c.Dir, "rebuild-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	files := filepath.Join(stage, "files")
+	if err := os.MkdirAll(files, 0o755); err != nil {
+		return err
+	}
+	for _, dir := range p.dirs {
+		if err := os.MkdirAll(filepath.Join(files, dir), 0o755); err != nil {
+			return err
+		}
+	}
+	for _, f := range p.files {
+		if err := copyPath(s.host(f), filepath.Join(files, f)); err != nil {
+			return fmt.Errorf("copying %s: %w", f, err)
+		}
+	}
+	args := []string{shellQuote(s.c.Apk), "mkpkg", "--files", shellQuote(files), "--output", shellQuote(out)}
+	for _, info := range p.info() {
+		args = append(args, "--info", shellQuote(info))
+	}
+	for _, sc := range scripts {
+		path := filepath.Join(stage, sc.kind)
+		if err := os.WriteFile(path, sc.data, 0o755); err != nil {
+			return err
+		}
+		args = append(args, "--script", shellQuote(sc.kind+":"+path))
+	}
+	if outText, err := s.c.Run(ctx, strings.Join(args, " ")); err != nil {
+		return fmt.Errorf("apk mkpkg: %v: %s", err, strings.TrimSpace(outText))
+	}
+	return nil
+}
+
+type scriptFile struct {
+	kind string
+	data []byte
+}
+
+// scripts reads the installed packages' scripts from Vellum's scripts.tar.gz, keyed by name-version. Entries are named
+// <name>-<version>.<checksum>.<kind>.
+func (s *Store) scripts() map[string][]scriptFile {
+	result := map[string][]scriptFile{}
+	f, err := os.Open(s.host(filepath.Join(s.c.VellumRoot, "lib/apk/db/scripts.tar.gz")))
+	if err != nil {
+		return result
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return result
+	}
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err != nil {
+			break
+		}
+		parts := strings.Split(h.Name, ".")
+		if len(parts) < 3 {
+			continue
+		}
+		kind := parts[len(parts)-1]
+		if !validScript[kind] {
+			continue
+		}
+		key := strings.Join(parts[:len(parts)-2], ".")
+		data, err := io.ReadAll(tr)
+		if err != nil {
+			break
+		}
+		result[key] = append(result[key], scriptFile{kind, data})
+	}
+	return result
+}
+
+var validScript = map[string]bool{"pre-install": true, "post-install": true, "pre-deinstall": true, "post-deinstall": true, "pre-upgrade": true, "post-upgrade": true}
+
+// List returns the snapshots, newest first.
+func (s *Store) List() []*Snapshot {
+	entries, _ := os.ReadDir(s.c.Dir)
+	var snaps []*Snapshot
+	for _, e := range entries {
+		if !e.IsDir() || e.Name() == "store" || strings.HasPrefix(e.Name(), "rebuild-") {
+			continue
+		}
+		if snap, err := s.Get(e.Name()); err == nil {
+			snaps = append(snaps, snap)
+		}
+	}
+	sort.Slice(snaps, func(i, j int) bool { return snaps[i].Created.After(snaps[j].Created) })
+	return snaps
+}
+
+// Get reads one snapshot. "known-good" and "last" name the newest known good snapshot and the newest snapshot.
+func (s *Store) Get(id string) (*Snapshot, error) {
+	switch id {
+	case "known-good", "last":
+		for _, snap := range s.List() {
+			if id == "last" || snap.KnownGood {
+				return snap, nil
+			}
+		}
+		return nil, fmt.Errorf("there is no %s snapshot", strings.ReplaceAll(id, "-", " "))
+	}
+	if id == "" || strings.ContainsAny(id, "/\\") || id == "store" {
+		return nil, fmt.Errorf("no snapshot %q", id)
+	}
+	data, err := os.ReadFile(filepath.Join(s.c.Dir, id, "snapshot.json"))
+	if err != nil {
+		return nil, fmt.Errorf("no snapshot %q", id)
+	}
+	var snap Snapshot
+	if err := json.Unmarshal(data, &snap); err != nil {
+		return nil, fmt.Errorf("snapshot %q is damaged: %w", id, err)
+	}
+	return &snap, nil
+}
+
+func (s *Store) write(snap *Snapshot) error {
+	dir := filepath.Join(s.c.Dir, snap.ID)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(snap, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(dir, "snapshot.json.tmp")
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(dir, "snapshot.json"))
+}
+
+// MarkKnownGood makes a snapshot the known good one (the others stop being known good).
+func (s *Store) MarkKnownGood(id string) error {
+	target, err := s.Get(id)
+	if err != nil {
+		return err
+	}
+	for _, snap := range s.List() {
+		want := snap.ID == target.ID
+		if snap.KnownGood != want {
+			snap.KnownGood = want
+			if err := s.write(snap); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Prune keeps the newest Keep snapshots and the known good one, and deletes stored files no snapshot uses.
+func (s *Store) Prune() {
+	kept := 0
+	used := map[string]bool{}
+	for _, snap := range s.List() {
+		if !snap.KnownGood {
+			if kept >= s.c.Keep {
+				os.RemoveAll(filepath.Join(s.c.Dir, snap.ID))
+				continue
+			}
+			kept++
+		}
+		for _, p := range snap.Packages {
+			if p.File != "" {
+				used[p.File] = true
+			}
+		}
+	}
+	entries, _ := os.ReadDir(s.storeDir())
+	for _, e := range entries {
+		name := strings.TrimSuffix(e.Name(), ".source")
+		if strings.HasSuffix(name, ".part") || !used[name] {
+			// Files saved for a snapshot being created right now are used by none yet; leave the newest minute alone.
+			if info, err := e.Info(); err == nil && s.c.Now().Sub(info.ModTime()) < time.Minute {
+				continue
+			}
+			os.Remove(filepath.Join(s.storeDir(), e.Name()))
+		}
+	}
+}
+
+func (s *Store) storeSize() int64 {
+	var total int64
+	entries, _ := os.ReadDir(s.storeDir())
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil {
+			total += info.Size()
+		}
+	}
+	return total
+}
+
+// Diff is what restoring snap would change now.
+func (s *Store) Diff(snap *Snapshot) (Diff, error) {
+	pkgs, err := s.installed()
+	if err != nil {
+		return Diff{}, err
+	}
+	current := map[string]string{}
+	for _, p := range pkgs {
+		current[p.name] = p.version
+	}
+	var d Diff
+	want := map[string]bool{}
+	for _, p := range snap.Packages {
+		if !managed(p.Name) {
+			continue
+		}
+		want[p.Name] = true
+		if v, ok := current[p.Name]; !ok || v != p.Version {
+			d.Install = append(d.Install, Change{Name: p.Name, From: v, To: p.Version})
+		}
+	}
+	for _, p := range pkgs {
+		if managed(p.name) && !want[p.name] {
+			d.Remove = append(d.Remove, p.name)
+		}
+	}
+	sort.Strings(d.Remove)
+	return d, nil
+}
+
+// ErrOtherOS is returned when a snapshot was taken on another OS version or model, whose packages may not suit this one.
+var ErrOtherOS = errors.New("this snapshot was taken on another OS version or model")
+
+// Restore puts snap's set of packages back. The interface is started without mods first, so a broken mod cannot crash it meanwhile,
+// and with mods again at the end. Notes lists what was not restored exactly.
+func (s *Store) Restore(ctx context.Context, snap *Snapshot, progress func(string)) (notes []string, err error) {
+	if progress == nil {
+		progress = func(string) {}
+	}
+	pkgs, err := s.installed()
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range pkgs {
+		if (p.name == "remarkable-os" && p.version != snap.OS) || (devicePackages[p.name] && snap.Device != "" && p.name != snap.Device) {
+			return nil, ErrOtherOS
+		}
+	}
+	diff, err := s.Diff(snap)
+	if err != nil {
+		return nil, err
+	}
+
+	progress("Starting the interface without mods")
+	s.c.Run(ctx, "systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/stock")
+
+	files := map[string]string{}
+	for _, p := range snap.Packages {
+		if p.File != "" {
+			files[p.Name] = filepath.Join(s.storeDir(), p.File)
+		}
+	}
+	var install []string
+	for _, c := range diff.Install {
+		if f, ok := files[c.Name]; ok {
+			if _, err := os.Stat(f); err == nil {
+				install = append(install, shellQuote(f))
+				continue
+			}
+		}
+		install = append(install, shellQuote(c.Name+"="+c.To))
+	}
+	if len(install) > 0 {
+		progress(fmt.Sprintf("Installing %d %s at the snapshot's versions", len(diff.Install), plural(len(diff.Install), "mod", "mods")))
+		out, err := s.c.Run(ctx, shellQuote(s.c.Vellum)+" add --allow-untrusted "+strings.Join(install, " "))
+		if err != nil {
+			// One package that cannot be had at its version should not stop the rest: install them one by one, the newest as a last resort.
+			for _, c := range diff.Install {
+				arg := shellQuote(c.Name + "=" + c.To)
+				if f, ok := files[c.Name]; ok {
+					arg = shellQuote(f)
+				}
+				if _, err := s.c.Run(ctx, shellQuote(s.c.Vellum)+" add --allow-untrusted "+arg); err != nil {
+					if _, err := s.c.Run(ctx, shellQuote(s.c.Vellum)+" add "+shellQuote(c.Name)); err != nil {
+						notes = append(notes, fmt.Sprintf("%s could not be installed (%s)", c.Name, firstLine(out)))
+					} else {
+						notes = append(notes, fmt.Sprintf("%s was installed at its newest version, not %s", c.Name, c.To))
+					}
+				}
+			}
+		}
+	}
+
+	progress("Putting back the snapshot's list of mods")
+	worldPath := filepath.Join(s.c.VellumRoot, "etc/apk/world")
+	world := strings.Join(keepSelf(snap.World, pkgs), "\n") + "\n"
+	if err := os.WriteFile(s.host(worldPath)+".restore", []byte(world), 0o644); err != nil {
+		return notes, err
+	}
+	if err := os.Rename(s.host(worldPath)+".restore", s.host(worldPath)); err != nil {
+		return notes, err
+	}
+	// Committing the world file (apk add with no packages, with the options vellum itself gives apk: its root, files installed under /)
+	// drops the pins the file installs added and removes what nothing asks for any more; installed versions
+	// that satisfy the world stay as they are.
+	if len(diff.Remove) > 0 {
+		progress(fmt.Sprintf("Removing %d %s the snapshot did not have", len(diff.Remove), plural(len(diff.Remove), "mod", "mods")))
+	}
+	if out, err := s.c.Run(ctx, fmt.Sprintf("%s --root %s --install-root / --no-logfile add", shellQuote(s.c.Apk), shellQuote(s.c.VellumRoot))); err != nil {
+		notes = append(notes, "Vellum could not finish: "+firstLine(out))
+	}
+
+	progress("Starting the interface with mods")
+	s.c.Run(ctx, "systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/start")
+	return notes, nil
+}
+
+// keepSelf keeps veManager in the world file when it is installed, so restoring an older snapshot does not remove it.
+func keepSelf(world []string, pkgs []installedPackage) []string {
+	out := append([]string(nil), world...)
+	for _, w := range world {
+		if w == Self || strings.HasPrefix(w, Self+"=") || strings.HasPrefix(w, Self+">") || strings.HasPrefix(w, Self+"<") || strings.HasPrefix(w, Self+"~") {
+			return out
+		}
+	}
+	for _, p := range pkgs {
+		if p.name == Self {
+			return append(out, Self)
+		}
+	}
+	return out
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.LastIndex(s, "\n"); i >= 0 {
+		s = s[i+1:]
+	}
+	return s
+}
+
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+func copyPath(src, dst string) error {
+	info, err := os.Lstat(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		target, err := os.Readlink(src)
+		if err != nil {
+			return err
+		}
+		return os.Symlink(target, dst)
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode().Perm())
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}

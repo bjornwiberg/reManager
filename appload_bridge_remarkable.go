@@ -119,6 +119,8 @@ type appLoadBridge struct {
 	bindings *application.Bindings
 	services *services
 	allowed  map[string]bool
+	// safety takes snapshots and checks the interface after a plan; nil without a state directory.
+	safety *safety
 	// lastPath is where the last finished operation is kept; empty keeps it in memory only.
 	lastPath string
 	plans    *planRunner
@@ -149,6 +151,9 @@ func newAppLoadBridge(ctx context.Context, stateDir string) *appLoadBridge {
 		planPath = filepath.Join(stateDir, "appload-last-plan.json")
 	}
 	b.plans = newPlanRunner(b, planPath)
+	if stateDir != "" {
+		b.safety = newSafety(b, stateDir)
+	}
 	b.loadLast()
 	return b
 }
@@ -277,6 +282,14 @@ func (b *appLoadBridge) serve(conn *appload.Conn) (terminated bool, err error) {
 func (b *appLoadBridge) call(req callRequest) callResult {
 	if slices.Contains(backendMethods, req.Method) {
 		return b.callBackend(req)
+	}
+	if slices.Contains(safetyMethods, req.Method) {
+		result, err := b.callSafety(req.Method, req.Args)
+		if err != nil {
+			return callResult{ID: req.ID, Error: &application.CallError{Message: err.Error(), Kind: application.RuntimeError}}
+		}
+		data, _ := json.Marshal(result)
+		return callResult{ID: req.ID, Result: data}
 	}
 	if !b.allowed[req.Method] {
 		return callResult{ID: req.ID, Error: &application.CallError{Message: "unknown method: " + req.Method, Kind: application.ReferenceError}}

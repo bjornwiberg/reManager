@@ -83,6 +83,8 @@ func main() {
 	}
 	var err error
 	switch {
+	case len(os.Args) >= 2 && os.Args[1] == "snapshot":
+		err = runSnapshotCommand(os.Args[2:])
 	case len(os.Args) == 2 && os.Args[1] == "--daemon":
 		err = runDaemon()
 	case len(os.Args) == 2:
