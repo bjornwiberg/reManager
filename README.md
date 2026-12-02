@@ -1,5 +1,20 @@
-# reManager
-<img src="assets/icon.svg" alt="reManager Icon" width="125" align="right">
+# veManager
+<img src="docs/port/icon.png" alt="veManager icon" width="125" align="right">
+
+A manager for [Vellum](https://github.com/vellum-dev/vellum) mods that runs on the reMarkable itself, as an [AppLoad](https://github.com/asivery/rm-appload) app: browse, install, remove and upgrade mods without a computer or phone.
+
+- Install: [docs/port/INSTALL.md](docs/port/INSTALL.md) · latest release: [appload-v1.1.0](https://github.com/bjornwiberg/veManager/releases/tag/appload-v1.1.0)
+- How to use it: [user guide](docs/port/USER-GUIDE.md) · how it works: [docs/port](docs/port/README.md)
+
+<img src="docs/port/screenshots/all.png" width="300" alt="veManager: all mods, with changes staged"> <img src="docs/port/screenshots/details.png" width="300" alt="veManager: a mod's details">
+
+*Rendered from the app's QML with demo data; more in [docs/port](docs/port/README.md#screenshots).*
+
+veManager is based on [reManager](https://github.com/rmitchellscott/reManager) by Mitchell Scott (GPL-3.0), a desktop and mobile app for managing mods on reMarkable tablets, and this repository is a fork of it: the tablet app is on the `port/appload` branch, and reManager's own code and README follow below unchanged. veManager is not made or supported by the reManager project, so please do not report its problems there.
+
+---
+
+## reManager
 <p align="justify">
 
 [![rm1](https://img.shields.io/badge/rM1-supported-green)](https://remarkable.com/store/remarkable)
@@ -87,14 +102,6 @@ Install from the [App Store](https://apps.apple.com/app/id6812167832).
 ### Android
 
 Install from [Google Play](https://play.google.com/store/apps/details?id=io.scottlabs.reManager), or download the APK from [GitHub Releases](https://github.com/rmitchellscott/reManager/releases).
-
-### On the reMarkable itself (experimental)
-
-reManager can also run on the tablet as an [AppLoad](https://github.com/asivery/rm-appload) app, to browse, install, remove and upgrade mods without a computer. Install it with [docs/port/INSTALL.md](docs/port/INSTALL.md); how to use it is in the [user guide](docs/port/USER-GUIDE.md), and how it works in [docs/port](docs/port/README.md).
-
-<img src="docs/port/screenshots/all.png" width="300" alt="reManager on the tablet: all mods, with changes staged"> <img src="docs/port/screenshots/details.png" width="300" alt="reManager on the tablet: a mod's details">
-
-*Rendered from the tablet app's QML with demo data; more in [docs/port](docs/port/README.md#screenshots).*
 
 ## Screenshots
 
