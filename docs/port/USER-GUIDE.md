@@ -13,6 +13,7 @@ veManager manages your reMarkable's mods on the reMarkable itself: browse the Ve
 - [Installed and Upgrades](#installed-and-upgrades)
 - [Following developers](#following-developers)
 - [System](#system)
+- [Snapshots and automatic rollback](#snapshots-and-automatic-rollback)
 - [Searching and the keyboard](#searching-and-the-keyboard)
 - [On e-ink](#on-e-ink)
 - [Sleep, Wi-Fi and closing the app](#sleep-wi-fi-and-closing-the-app)
@@ -122,8 +123,30 @@ Follows are kept on the tablet (`/home/root/.config/veManager/follows.json`), ap
   - **Hashtable**: Current, or Needs rebuilding, with **Rebuild** (the interface restarts).
 - **Device**: model, whether the interface runs with mods, time zone.
 - **Maintenance**: Restart interface, Rescan library, Reset sleep screen, Set time zone, and Run mod commands (the commands mods offer, such as starting with or without mods).
+- **Safety**: automatic rollback on or off, and the snapshots to restore (see [Snapshots and automatic rollback](#snapshots-and-automatic-rollback)).
 
 The view scrolls when it is taller than the screen; in landscape it has two columns.
+
+## Snapshots and automatic rollback
+
+<img src="screenshots/safety.png" width="280" alt="System's Safety section: automatic rollback and the snapshots">
+
+veManager keeps a **known good set** of mods to go back to.
+
+- **Before every change** it applies, veManager takes a **snapshot**: which mods are installed, at which versions, with the package files needed to put exactly that set back. It downloads each version's signed file from Vellum, or, if Vellum no longer has that build, rebuilds it from the installed files. Snapshots use at most 500 MB; mods larger than 50 MB are not saved and come from Vellum on a restore, possibly as a newer build.
+- **After the change**, it watches the interface for 3 minutes. If the interface crashes twice (or hangs, which the tablet treats as a crash), the changes broke it: veManager starts the interface without mods, **puts back the mods from before**, and starts it with mods again, before the tablet's limit of 4 failed starts sends it to emergency mode. The banner says **Changes undone** and why. If the interface stays up, that set becomes the **known good** snapshot (★).
+- **System › Safety** lists the snapshots. **Restore…** shows what would change (versions, mods added or removed) and then puts that set back. **Take snapshot** saves the set you have now. **Automatic rollback** can be turned off.
+- Snapshots are only restored on the OS version they were taken on; after an OS update, older ones are marked **other OS version**.
+
+What it does not cover: settings and files mods write after they are installed, changes made outside Vellum, and a mod that breaks part of the interface without crashing it. Restore by hand for those.
+
+**When the interface does not come back** and veManager cannot be opened, the same snapshots work over SSH:
+
+```sh
+/home/root/xovi/exthome/appload/vemanager/backend/entry snapshot list          # * marks the known good one
+/home/root/xovi/exthome/appload/vemanager/backend/entry snapshot show last      # what restoring would change
+/home/root/xovi/exthome/appload/vemanager/backend/entry snapshot restore known-good
+```
 
 ## Searching and the keyboard
 
@@ -155,5 +178,5 @@ Keep automatic OS updates off (System › Automatic OS updates › Turn off) to 
 - **An update to veManager does not show**: close veManager with **Close**, tap **Reload** in AppLoad, open it again.
 - **Discover is empty**: check Wi-Fi and tap the refresh button beside the search field.
 - **Something failed**: the result banner and the Applying screen say what. Over SSH, `/run/vemanager/backend.log` (until the next reboot) and `/home/root/.config/veManager/logs/` have details.
-- **The interface does not come back after an install**: over SSH, `systemctl restart xochitl`; if it still fails, remove the last mod you installed with `vellum del <name>`.
+- **The interface does not come back after an install**: veManager normally undoes the changes by itself (see [Snapshots and automatic rollback](#snapshots-and-automatic-rollback)). If not, over SSH: `/home/root/xovi/exthome/appload/vemanager/backend/entry snapshot restore known-good`, or remove the last mod you installed with `vellum del <name>`.
 - **Remove veManager**: over SSH, `vellum del vemanager`. veManager does not remove itself: its card says **This app**, and changes that would take it out with something it needs (AppLoad, xovi) cannot be applied. AppLoad and your other mods stay.

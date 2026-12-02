@@ -1,6 +1,6 @@
 # M7: snapshot, rollback and restore (design for veManager 1.2.0)
 
-Status: **proposal, for approval**. Nothing here is built yet.
+Status: **built in 1.2.0.** Two changes from the proposal, found on the Paper Pro: `vellum fetch` of an exact version fails in the solver, so the signed file is downloaded by its address on Vellum's server instead; and when that build is gone (rebuilt), the package is rebuilt from the installed files with `apk mkpkg`, which makes every installed version restorable. The world file is committed with `apk.vellum --root /home/root/.vellum --install-root / --no-logfile add`, the options vellum itself uses.
 
 Vellum's review of the package ([vellum#429](https://github.com/vellum-dev/vellum/pull/429)) raised that an on-tablet package manager without a "known good set" is risky. The worst case is a mod that stops the interface from starting: veManager runs inside that interface, so it cannot be reached to undo the change. This milestone gives veManager a known good set it can always go back to, automatically when an apply breaks the interface, and by hand from the app or over SSH.
 

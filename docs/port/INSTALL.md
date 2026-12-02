@@ -110,6 +110,7 @@ The app has been tested on a simulated tablet in Docker, not yet on a real one. 
 
 ### Backing out
 
+- **The interface does not come back:** veManager undoes changes that make the interface crash by itself. Otherwise: `/home/root/xovi/exthome/appload/vemanager/backend/entry snapshot restore known-good` ([user guide](USER-GUIDE.md#snapshots-and-automatic-rollback)).
 - **Remove the app:** `vellum del vemanager`. AppLoad and your other mods stay; `vellum del appload` removes AppLoad too.
 - **The interface does not come back** after an install or restart: log in over SSH and run `systemctl restart xochitl`. If it still fails, remove what you installed last with `vellum del <name>` and restart it again.
 - **No way in at all** (no interface, no SSH): reMarkable's recovery for the Paper Pro restores the tablet, as with any modification. This has not happened in testing, but it is why the SSH password matters.

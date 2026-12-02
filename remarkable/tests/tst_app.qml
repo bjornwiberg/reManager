@@ -79,6 +79,14 @@ TestCase {
         if (item.parent) waitForItemPolished(item.parent)
         wait(30)
     }
+    // scrollTo brings item into a Flickable's view, once its positioners have placed it.
+    function scrollTo(flickable, item) {
+        settle(item)
+        waitForItemPolished(flickable.contentItem)
+        wait(50)
+        flickable.contentY = Math.max(0, Math.min(flickable.contentHeight - flickable.height, item.mapToItem(flickable.contentItem, 0, 0).y - flickable.height / 2))
+        wait(100)
+    }
     function click(root, name) {
         var item = findChild(root, name)
         verify(item !== null, "no item " + name)
@@ -673,6 +681,53 @@ TestCase {
         click(root, "rebuild-hashtable")
         tryVerify(function() { return fake.callsTo("PackagesService.RunMaintenanceCommand").length === 1 }, 2000)
         compare(fake.callsTo("PackagesService.RunMaintenanceCommand")[0].args.slice(1), ["qt-resource-rebuilder", "rebuild_hashtable", "rmppure"])
+    }
+
+    // Safety (docs/port/M7-snapshots.md): snapshots listed in System, a restore asks with what it changes, automatic rollback can be turned
+    // off, and a rollback after changes is what the result banner says.
+    function test_safetySnapshotsRestoreAndRollback() {
+        var root = start({
+            "Backend.Snapshots": [
+                { id: "s2", created: "2026-12-02T10:15:00Z", reason: "known-good", mods: 31, knownGood: true },
+                { id: "s1", created: "2026-12-02T10:10:00Z", reason: "pre-apply", mods: 30, knownGood: false }],
+            "Backend.SnapshotDiff": { install: [{ name: "bettertoc", from: "1.5.3-r1", to: "1.5.1-r1" }], remove: ["broken"] },
+            "Backend.RestoreSnapshot": "snapshot-1",
+            "Backend.SetAutoRollback": null
+        })
+        var state = app(root)
+        click(root, "segment-system")
+        tryVerify(function() { return state.snapshots.length === 2 }, 3000)
+        var system = findChild(root, "system-view")
+        var sc = system.scroller, restore = findChild(root, "restore-snapshot-1")
+        tryVerify(function() { return restore !== null })
+        scrollTo(sc, restore)
+        click(root, "restore-snapshot-1")
+        var dialog = findChild(root, "restore-dialog")
+        tryVerify(function() { return dialog.visible && dialog.message.indexOf("bettertoc 1.5.3-r1 → 1.5.1-r1") >= 0 && dialog.message.indexOf("remove broken") >= 0 }, 2000)
+        compare(fake.callsTo("Backend.SnapshotDiff")[0].args, ["s1"])
+        click(root, "restore-confirm")
+        tryVerify(function() { return fake.callsTo("Backend.RestoreSnapshot").length === 1 })
+        compare(fake.callsTo("Backend.RestoreSnapshot")[0].args, ["s1"])
+        verify(!dialog.visible)
+        tryVerify(function() { return !!state.snapshotJob && state.snapshotJob.id === "snapshot-1" })
+
+        fake.emitEvent("snapshot:progress", { job: "snapshot-1", step: "Removing 1 mod the snapshot did not have" })
+        tryVerify(function() { return state.snapshotJob && state.snapshotJob.step.indexOf("Removing") === 0 })
+        verify(!findChild(root, "take-snapshot").enabled, "nothing else starts while a snapshot is restored")
+        fake.emitEvent("snapshot:done", { job: "snapshot-1", kind: "restore", ok: true, notes: [] })
+        tryVerify(function() { return state.snapshotJob.done && findChild(root, "take-snapshot").enabled })
+
+        scrollTo(sc, findChild(root, "auto-rollback"))
+        click(root, "auto-rollback")
+        tryVerify(function() { return fake.callsTo("Backend.SetAutoRollback").length === 1 })
+        compare(fake.callsTo("Backend.SetAutoRollback")[0].args, [false])
+
+        click(root, "segment-mods")
+        fake.emitEvent("plan:safety", { planId: "plan-9", outcome: "succeeded", done: ["install"], request: {},
+            safety: { health: "rolled-back", snapshot: "s1", message: "The interface crashed 2 times after the changes. veManager put back your mods as they were before (snapshot of 11:10)." } })
+        tryCompare(findChild(root, "result-banner"), "visible", true)
+        verify(findChild(root, "result-detail").text.indexOf("crashed 2 times") >= 0)
+        compare(state.safetyTitle(state.applyResult), "Changes undone")
     }
 
     function test_systemViewTurnsOffAutomaticUpdates() {

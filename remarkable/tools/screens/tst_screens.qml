@@ -38,9 +38,19 @@ Item {
             ]
         }
 
+        // Snapshots for System's Safety section: the known good set and the ones before recent changes.
+        function demoSnapshots() {
+            return [
+                { id: "a", created: "2026-12-02T10:15:00Z", reason: "known-good", mods: 31, knownGood: true },
+                { id: "b", created: "2026-12-02T10:12:00Z", reason: "pre-apply", mods: 30 },
+                { id: "c", created: "2026-11-28T18:40:00Z", reason: "manual", mods: 29 }
+            ]
+        }
+
         function test_other(data) {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
+                "Backend.Snapshots": demoSnapshots(),
                 "ConnectionService.GetCurrentConnection": { deviceType: data.device, deviceId: "demo" },
                 "DeviceService.GetDeviceInfo": deviceInfo(data.device),
                 "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true },
@@ -76,6 +86,7 @@ Item {
         function test_localDetails() {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
+                "Backend.Snapshots": demoSnapshots(),
                 "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
                 "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
                 "PackagesService.GetInstalledPackagesWithVersions": { "vemanager": "0.1.0-r12", "appload": "0.6.0-r2" },
@@ -101,6 +112,7 @@ Item {
             list = list.map(function(p) { return odd.indexOf(p.name) >= 0 ? Object.assign({}, p, { compatible: false, incompatibleReason: "device" }) : p })
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
+                "Backend.Snapshots": demoSnapshots(),
                 "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
                 "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
                 "PackagesService.GetPackages": list
@@ -132,6 +144,7 @@ Item {
             var followedAt = new Date(Date.parse(fresh.filter(function(p) { return p.upstreamAuthor === dev }).slice(-1)[0].firstReleased) - 86400000).toISOString()
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
+                "Backend.Snapshots": demoSnapshots(),
                 "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
                 "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
                 "PackagesService.GetFollows": [{ name: dev, followedAt: followedAt, seen: [] }]
@@ -146,6 +159,7 @@ Item {
         function test_screens() {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
+                "Backend.Snapshots": demoSnapshots(),
                 "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
                 "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
                 "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true },
@@ -171,6 +185,11 @@ Item {
             shot(root, "5-upgrades.png")
             root.section = "system"
             shot(root, "6-system.png")
+            var sys = findChild(root, "system-view").scroller
+            sys.contentY = Math.max(0, sys.contentHeight - sys.height)
+            wait(300)
+            shot(root, "6b-safety.png")
+            sys.contentY = 0
             root.section = "mods"
             root.detailName = app.packages[0].name
             wait(300)

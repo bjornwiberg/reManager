@@ -93,7 +93,7 @@ Rectangle {
         anchors.top: header.bottom; anchors.topMargin: visible ? Theme.px(18) : 0
         x: header.x; width: header.width
         height: visible ? Theme.px(84) : 0
-        radius: Theme.px(12); border.color: Theme.ink; border.width: Theme.px(app.applyResult && app.applyResult.outcome !== "succeeded" ? 3 : 1.5)
+        radius: Theme.px(12); border.color: Theme.ink; border.width: Theme.px(app.applyResult && (app.applyResult.outcome !== "succeeded" || app.safetyTitle(app.applyResult) !== "") ? 3 : 1.5)
         Column {
             anchors.left: parent.left; anchors.leftMargin: Theme.px(20)
             anchors.right: dismiss.left; anchors.rightMargin: Theme.px(12)
@@ -101,12 +101,15 @@ Rectangle {
             spacing: Theme.px(4)
             Label {
                 size: 18; bold: true
-                text: !app.applyResult ? "" : app.applyResult.outcome === "succeeded" ? "Last changes applied"
+                text: !app.applyResult ? "" : app.safetyTitle(app.applyResult) !== "" ? app.safetyTitle(app.applyResult)
+                    : app.applyResult.outcome === "succeeded" ? "Last changes applied"
                     : app.applyResult.outcome === "stopped" ? "Last changes stopped" : "Last changes failed"
             }
             Label {
+                objectName: "result-detail"
                 size: 16; color: Theme.body; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap
-                text: !app.applyResult ? "" : app.applyResult.outcome === "failed" ? app.applyResult.error
+                text: !app.applyResult ? "" : app.applyResult.safety && app.applyResult.safety.message && app.safetyTitle(app.applyResult) !== "" ? app.applyResult.safety.message
+                    : app.applyResult.outcome === "failed" ? app.applyResult.error
                     : app.applyResult.finishedAt ? "Finished " + new Date(app.applyResult.finishedAt).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
             }
         }

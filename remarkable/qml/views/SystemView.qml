@@ -172,6 +172,94 @@ Item {
                 Button { objectName: "mod-commands"; width: grid.cell; minHeight: 54; textSize: 18; text: "Run mod commands"; enabled: !grid.busy
                     onClicked: view.showCommands() }
             }
+
+            // Snapshots and automatic rollback (docs/port/M7-snapshots.md).
+            Item { width: 1; height: Theme.px(14) }
+            Label { text: "SAFETY"; size: 16; bold: true; font.letterSpacing: Theme.px(1.4) }
+            Rectangle { width: parent.width; height: Theme.px(1.5); color: Theme.ink }
+            StatusRow {
+                title: "Automatic rollback"
+                detail: view.app.autoRollback ? "On: if the interface keeps crashing after changes, your previous mods are put back" : "Off"
+                actionText: view.app.autoRollback ? "Turn off" : "Turn on"
+                actionName: "auto-rollback"
+                onActed: view.app.setAutoRollback(!view.app.autoRollback)
+            }
+            StatusRow {
+                objectName: "snapshots-row"
+                title: "Snapshots"
+                detail: view.app.snapshots.length === 0 ? "None yet. One is taken before every change." : "Taken before every change; restore one to put that set of mods back."
+                note: !view.app.snapshotJob ? ""
+                    : !view.app.snapshotJob.done ? view.app.snapshotJob.step + "…"
+                    : !view.app.snapshotJob.ok ? "<b>Failed:</b> " + view.app.snapshotJob.error
+                    : (view.app.snapshotJob.kind === "restore" ? "Restored." : "Snapshot taken.") + ((view.app.snapshotJob.notes || []).length ? " " + view.app.snapshotJob.notes.join(" ") : "")
+                actionText: "Take snapshot"
+                actionName: "take-snapshot"
+                actionEnabled: !view.app.safetyBusy && !view.app.applying && !view.app.checkingInterface
+                onActed: view.app.takeSnapshot()
+            }
+            Repeater {
+                model: view.app.snapshots.slice(0, 6)
+                delegate: Item {
+                    objectName: "snapshot-" + index
+                    width: parent.width
+                    height: Theme.px(68)
+                    Column {
+                        anchors.left: parent.left; anchors.right: restore.left; anchors.rightMargin: Theme.px(12)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.px(2)
+                        Label {
+                            size: 17; bold: modelData.knownGood; width: parent.width
+                            text: Qt.formatDateTime(new Date(modelData.created), "d MMM yyyy, hh:mm") + (modelData.knownGood ? "  ★ Known good" : "")
+                        }
+                        Label {
+                            size: 15; muted: true; width: parent.width
+                            text: (modelData.reason === "pre-apply" ? "Before changes" : modelData.reason === "known-good" ? "After changes that worked" : "Taken by hand")
+                                + " · " + modelData.mods + (modelData.mods === 1 ? " mod" : " mods") + (modelData.otherOS ? " · other OS version" : "")
+                        }
+                    }
+                    Button {
+                        id: restore
+                        objectName: "restore-snapshot-" + index
+                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        text: "Restore…"; minHeight: 50; textSize: 16
+                        enabled: !modelData.otherOS && !view.app.safetyBusy && !view.app.applying && !view.app.checkingInterface
+                        onClicked: view.askRestore(modelData)
+                    }
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(1); color: Theme.rule }
+                }
+            }
         }
+    }
+
+    // Restoring asks first, with what it would change.
+    property var restoreTarget: null
+    property var restoreDiff: null
+    function askRestore(snap) {
+        restoreTarget = snap
+        restoreDiff = null
+        app.snapshotDiff(snap.id, function(d) { restoreDiff = d || { install: [], remove: [], failed: true } })
+    }
+    function diffText(d) {
+        if (!d) return "Working out what would change…"
+        if (d.failed) return "Could not work out what would change."
+        var lines = []
+        ;(d.install || []).forEach(function(c) { lines.push(c.from ? "• " + c.name + " " + c.from + " → " + c.to : "• install " + c.name + " " + c.to) })
+        ;(d.remove || []).forEach(function(n) { lines.push("• remove " + n) })
+        if (!lines.length) return "The installed mods already match this snapshot."
+        return lines.join("\n") + "\n\nThe interface runs without mods while this happens, then restarts with them."
+    }
+    Dialog {
+        objectName: "restore-dialog"
+        shown: !!view.restoreTarget
+        title: view.restoreTarget ? "Restore the snapshot of " + Qt.formatDateTime(new Date(view.restoreTarget.created), "d MMM yyyy, hh:mm") + "?" : ""
+        message: view.diffText(view.restoreDiff)
+        buttons: [
+            Button {
+                objectName: "restore-confirm"; text: "Restore"; primary: true
+                enabled: !!view.restoreDiff && !view.restoreDiff.failed && ((view.restoreDiff.install || []).length + (view.restoreDiff.remove || []).length) > 0
+                onClicked: { view.app.restoreSnapshot(view.restoreTarget.id); view.restoreTarget = null }
+            },
+            Button { objectName: "restore-cancel"; text: "Cancel"; onClicked: view.restoreTarget = null }
+        ]
     }
 }

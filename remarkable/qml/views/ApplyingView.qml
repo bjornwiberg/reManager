@@ -46,6 +46,15 @@ Rectangle {
                 : view.result.outcome === "stopped" ? "What finished before the stop stays applied."
                 : (view.result.done || []).length + (view.result.done.length === 1 ? " step" : " steps") + " completed."
         }
+        // Before the changes, a snapshot of the mods as they are; after, the check of the interface (docs/port/M7-snapshots.md).
+        Label {
+            objectName: "applying-safety"
+            visible: text !== ""
+            width: parent.width; size: 17; bold: true
+            text: !view.result ? (view.app.applyStep ? "Saving your current mods first, to go back to if needed: " + view.app.applyStep : "")
+                : view.app.safetyTitle(view.result) !== "" ? view.app.safetyTitle(view.result) + (view.result.safety.message ? ". " + view.result.safety.message : "")
+                : view.result.safety && view.result.safety.health === "healthy" ? "The interface works with these changes; this set is now your known good one." : ""
+        }
     }
 
     Column {

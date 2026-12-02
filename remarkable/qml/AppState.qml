@@ -86,6 +86,42 @@ QtObject {
     readonly property int installedCount: Object.keys(installed || {}).length
     readonly property bool autoUpdatesOn: !!(updateService && updateService.enabled)
 
+    // Safety (docs/port/M7-snapshots.md): the snapshots, automatic rollback, and a snapshot taken or restored by hand.
+    property var snapshots: []
+    property bool autoRollback: true
+    property var snapshotJob: null      // {id, kind, step, done, ok, error, notes}
+    property string applyStep: ""       // the snapshot step while a plan saves the current mods first
+    readonly property bool safetyBusy: !!snapshotJob && !snapshotJob.done
+    readonly property bool checkingInterface: !!applyResult && !!applyResult.safety
+        && (applyResult.safety.health === "checking" || applyResult.safety.health === "rolling-back")
+
+    function loadSafety() {
+        call("Backend.Snapshots", [], function(list) { snapshots = list || [] })
+        call("Backend.SafetySettings", [], function(s) { autoRollback = !s || s.autoRollback !== false })
+    }
+    function setAutoRollback(on) {
+        call("Backend.SetAutoRollback", [on], function() { autoRollback = on })
+    }
+    function takeSnapshot() {
+        call("Backend.CreateSnapshot", [], function(id) { snapshotJob = { id: id, kind: "create", step: "Saving your current mods", done: false } },
+            function(err) { snapshotJob = { id: "", kind: "create", done: true, ok: false, error: String(err) } })
+    }
+    function restoreSnapshot(id) {
+        call("Backend.RestoreSnapshot", [id], function(job) { snapshotJob = { id: job, kind: "restore", step: "Starting", done: false } },
+            function(err) { snapshotJob = { id: "", kind: "restore", done: true, ok: false, error: String(err) } })
+    }
+    function markKnownGood(id) { call("Backend.MarkKnownGood", [id], function() { loadSafety() }) }
+    function snapshotDiff(id, onResult) { call("Backend.SnapshotDiff", [id], onResult, function() { onResult(null) }) }
+    // What the result banner says about the check after the last changes; "" when there is nothing to say.
+    function safetyTitle(result) {
+        var h = result && result.safety ? result.safety.health : ""
+        return h === "checking" ? "Checking the interface after the changes"
+            : h === "rolling-back" ? "Undoing the changes"
+            : h === "rolled-back" ? "Changes undone"
+            : h === "rollback-failed" ? "The interface runs without mods"
+            : h === "interrupted" ? "The check after the changes was interrupted" : ""
+    }
+
     function call(method, args, onResult, onError) {
         backend.call(method, args || [], onResult, onError || function(e) { console.warn(method + ": " + e.message) })
     }
@@ -201,6 +237,7 @@ QtObject {
         call("PackagesService.GetAllMaintenanceCommands", [], function(m) { maintenance = m || {} })
         call("DeviceService.CheckHashtabVersion", [], function(h) { hashtab = h })
         loadOSReview()
+        loadSafety()
     }
 
     // resumeFrom picks up a plan that was running when this frontend attached.
@@ -470,6 +507,20 @@ QtObject {
         case "plan:done":
             finishPlan(data)
             break
+        case "plan:safety":
+            if (!applying) applyResult = data
+            loadSafety()
+            if (data.safety && data.safety.health === "rolled-back") loadInstalled()
+            break
+        case "snapshot:progress":
+            if (applying && data.job === planId) applyStep = data.step
+            else if (snapshotJob && data.job === snapshotJob.id) snapshotJob = Object.assign({}, snapshotJob, { step: data.step })
+            break
+        case "snapshot:done":
+            if (snapshotJob && data.job === snapshotJob.id) snapshotJob = Object.assign({}, snapshotJob, data, { done: true })
+            loadSafety()
+            loadInstalled()
+            break
         }
     }
 
@@ -481,6 +532,7 @@ QtObject {
 
     function finishPlan(done) {
         applying = false
+        applyStep = ""
         applyResult = done
         applyPhase = ""
         var applied = []
