@@ -67,3 +67,4 @@ docs/guide/reManager User Guide.pdf
 
 # veManager build outputs (scripts/remarkable/package.sh)
 build/remarkable-*/
+build/vbuild-*/

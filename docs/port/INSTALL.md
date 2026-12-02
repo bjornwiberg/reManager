@@ -14,24 +14,24 @@ First target: reMarkable Paper Pro. The same steps work for the reMarkable 1 and
 
 ### 1. Get the package
 
-**Download it** from the [v1.1.0 release](https://github.com/bjornwiberg/veManager/releases/tag/appload-v1.1.0): `vemanager-1.1.0-r0-aarch64.apk` for a Paper Pro or Paper Pro Move, `vemanager-1.1.0-r0-armv7.apk` for a reMarkable 1 or 2.
+**Download it** from the [v1.1.1 release](https://github.com/bjornwiberg/veManager/releases/tag/appload-v1.1.1): `vemanager-1.1.1-r0-aarch64.apk` for a Paper Pro or Paper Pro Move, `vemanager-1.1.1-r0-armv7.apk` for a reMarkable 1 or 2.
 
 **Or build it yourself.** You need Git, Go 1.26, Node.js with npm, and Docker (running). On a Mac or Linux:
 
 ```sh
-git clone -b appload-v1.1.0 https://github.com/bjornwiberg/veManager.git
+git clone -b appload-v1.1.1 https://github.com/bjornwiberg/veManager.git
 cd veManager
 scripts/prepare-wails-fork.sh          # once: patches the Wails dependency
 (cd frontend && npm ci)                # once: the frontend logic the tablet app shares
-VERSION=1.1.0 scripts/remarkable/package.sh   # the app, built and checked
+VERSION=1.1.1 scripts/remarkable/package.sh   # the app, built and checked
 scripts/remarkable/build-apk.sh                # the package
 ```
 
-The package is `build/remarkable/vemanager-1.1.0-r0-aarch64.apk`. For a reMarkable 1 or 2, build the armv7 one instead:
+The package is `build/remarkable/vemanager-1.1.1-r0-aarch64.apk`. For a reMarkable 1 or 2, build the armv7 one instead:
 
 ```sh
 scripts/remarkable/package.sh build/remarkable arm
-scripts/remarkable/build-apk.sh build/remarkable armv7    # vemanager-1.1.0-r0-armv7.apk
+scripts/remarkable/build-apk.sh build/remarkable armv7    # vemanager-1.1.1-r0-armv7.apk
 ```
 
 The package is unsigned, which is why the install below needs `--allow-untrusted`.
@@ -63,13 +63,13 @@ If that reports no candidate or an OS mismatch, AppLoad does not support your OS
 From the computer:
 
 ```sh
-scp build/remarkable/vemanager-1.1.0-r0-aarch64.apk root@10.11.99.1:/tmp/
+scp build/remarkable/vemanager-1.1.1-r0-aarch64.apk root@10.11.99.1:/tmp/
 ```
 
 On the tablet, over SSH:
 
 ```sh
-vellum add --allow-untrusted /tmp/vemanager-1.1.0-r0-aarch64.apk
+vellum add --allow-untrusted /tmp/vemanager-1.1.1-r0-aarch64.apk
 ```
 
 Vellum installs AppLoad, `qt-resource-rebuilder` and `xovi` from the index along with it. If it asks to rebuild the hashtable or how to start the interface, accept the defaults.
@@ -143,7 +143,7 @@ veManager cannot tell you this after an update, since it does not run then. Whil
 
 ## How the published package is built
 
-`packaging/vellum/vemanager/VELBUILD` is the recipe for the Vellum repository's `vbuild`, with release tarballs as its source (`appload-v<version>` on the fork). `package.sh` builds the static backend, compiles the QML into `resources.rcc` with Qt's `rcc`, and checks that the result loads the way AppLoad loads it; `build-apk.sh` does in essence what `vbuild` does with the recipe, for sideloading and the tests. Before submitting to Vellum: fill in the recipe's maintainer, publish the tarballs as a release, and compute the checksums ([M5](M5-packaging.md)).
+`packaging/vellum/vemanager/VELBUILD` is the recipe for the Vellum repository's `vbuild`. It builds from source: the GitHub archive of the tag `appload-v<version>`, in Vellum's Go toolchain image with Qt's `rcc`, through `scripts/remarkable/build-app.sh` (Go and `rcc` only; the generated QML modules and the icon are committed). `scripts/remarkable/vbuild-local.sh [aarch64|armv7]` runs the recipe's `build()` and `package()` locally in that image and checks the result loads as AppLoad loads it. `package.sh` builds the same app for development and checks it the same way, and `build-apk.sh` packs it with the recipe's `package()` for sideloading and the tests. For a new version: tag `appload-v<version>`, then put the archive's checksum in the recipe.
 
 ## Tested
 

@@ -27,5 +27,15 @@ docker run --rm --platform linux/amd64 -e CARCH="$carch" -v "$work:/w" -v "$PWD/
 	build >/w/build.log 2>&1 || { tail -40 /w/build.log; exit 1; }
 	package
 	cd "$pkgdir" && find . -type f | sort
-	file home/root/xovi/exthome/appload/vemanager/backend/entry 2>/dev/null || true
+	cp -R "$pkgdir" /w/pkg
 '
+# Keep the result, check the backend's architecture, and load the resources.rcc (made by the image's Qt) as AppLoad on the tablet's Qt
+# would (remarkable/tools/rccload).
+out=build/vbuild-$carch
+rm -rf "$out" && mkdir -p "$out" && cp -R "$work/pkg/." "$out/"
+app="$out/home/root/xovi/exthome/appload/vemanager"
+file "$app/backend/entry"
+docker build -q -t vemanager-qml-test remarkable/tools >/dev/null
+docker run --rm -v "$PWD/$app:/app:ro" -v "$PWD/remarkable:/src/remarkable:ro" vemanager-qml-test sh -ec '
+	rccload /app/resources.rcc "$(sed -n "s/.*\"entry\": *\"\([^\"]*\)\".*/\1/p" /app/manifest.json)" /src/remarkable/tests/mocks 2>&1 | grep -v -i dbus'
+echo "built $out"
