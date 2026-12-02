@@ -389,6 +389,8 @@ type snapshotSummary struct {
 	KnownGood bool      `json:"knownGood"`
 	Unsaved   []string  `json:"unsaved,omitempty"`
 	OtherOS   bool      `json:"otherOS,omitempty"`
+	// Current is set when the installed mods match it: restoring it changes nothing.
+	Current bool `json:"current,omitempty"`
 }
 
 func (s *safety) list() []snapshotSummary {
@@ -397,8 +399,11 @@ func (s *safety) list() []snapshotSummary {
 		currentOS = snaps[0].OS
 	}
 	out := []snapshotSummary{}
-	for _, snap := range s.store().List() {
-		out = append(out, snapshotSummary{ID: snap.ID, Created: snap.Created, Reason: snap.Reason, Mods: len(snap.Packages), KnownGood: snap.KnownGood, Unsaved: snap.Unsaved, OtherOS: currentOS != "" && snap.OS != currentOS})
+	st := s.store()
+	for _, snap := range st.List() {
+		d, err := st.Diff(snap)
+		out = append(out, snapshotSummary{ID: snap.ID, Created: snap.Created, Reason: snap.Reason, Mods: len(snap.Packages), KnownGood: snap.KnownGood, Unsaved: snap.Unsaved,
+			OtherOS: currentOS != "" && snap.OS != currentOS, Current: err == nil && d.Empty()})
 	}
 	return out
 }

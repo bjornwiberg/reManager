@@ -218,13 +218,13 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: Theme.px(2)
                         Label {
-                            size: 17; bold: modelData.knownGood; width: parent.width
+                            size: 17; bold: !!modelData.knownGood; width: parent.width
                             text: Qt.formatDateTime(new Date(modelData.created), "d MMM yyyy, hh:mm") + (modelData.knownGood ? "  ★ Known good" : "")
                         }
                         Label {
                             size: 15; muted: true; width: parent.width
                             text: (modelData.reason === "pre-apply" ? "Before changes" : modelData.reason === "pre-restore" ? "Before restoring" : modelData.reason === "known-good" ? "After changes that worked" : "Taken by hand")
-                                + " · " + modelData.mods + (modelData.mods === 1 ? " mod" : " mods") + (modelData.otherOS ? " · other OS version" : "")
+                                + " · " + modelData.mods + (modelData.mods === 1 ? " mod" : " mods") + (modelData.otherOS ? " · other OS version" : "") + (modelData.current ? " · your mods now" : "")
                         }
                     }
                     IconButton {
@@ -240,7 +240,7 @@ Item {
                         objectName: "restore-snapshot-" + index
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         text: "Restore…"; minHeight: 50; textSize: 16
-                        enabled: !modelData.otherOS && !view.app.safetyBusy && !view.app.applying && !view.app.checkingInterface
+                        enabled: !modelData.otherOS && !modelData.current && !view.app.safetyBusy && !view.app.applying && !view.app.checkingInterface
                         onClicked: view.app.askRestore(modelData)
                     }
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(1); color: Theme.rule }

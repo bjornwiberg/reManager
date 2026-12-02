@@ -817,6 +817,18 @@ TestCase {
         verify(!findChild(root, "auto-rollback").visible, "nothing to turn on or off")
     }
 
+    // A snapshot that matches the installed mods says so, and has nothing to restore.
+    function test_aSnapshotOfTheCurrentModsSaysSo() {
+        var root = start({ "Backend.Snapshots": [
+            { id: "s2", created: "2026-12-02T22:49:00Z", reason: "known-good", mods: 34, knownGood: true, current: true },
+            { id: "s1", created: "2026-12-02T19:11:00Z", reason: "known-good", mods: 35 }] })
+        var state = app(root)
+        click(root, "segment-system")
+        tryVerify(function() { return state.snapshots.length === 2 }, 3000)
+        verify(!findChild(root, "restore-snapshot-0").enabled, "restoring the current mods changes nothing")
+        verify(findChild(root, "restore-snapshot-1").enabled)
+    }
+
     function test_systemShowsVeManagersVersion() {
         var root = start({ "SystemService.GetAppVersion": "1.2.0" })
         click(root, "segment-system")
