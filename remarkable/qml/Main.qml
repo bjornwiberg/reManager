@@ -103,14 +103,16 @@ Rectangle {
             spacing: Theme.px(4)
             Label {
                 size: 18; bold: true
-                text: !app.applyResult ? "" : app.safetyTitle(app.applyResult) !== "" ? app.safetyTitle(app.applyResult)
+                text: !app.applyResult ? "" : app.applyResult.outcome === "failed" && (!app.applyResult.safety || app.applyResult.safety.health === "checking" || app.applyResult.safety.health === "healthy") ? "Last changes failed"
+                    : app.safetyTitle(app.applyResult) !== "" ? app.safetyTitle(app.applyResult)
                     : app.applyResult.outcome === "succeeded" ? "Last changes applied"
                     : app.applyResult.outcome === "stopped" ? "Last changes stopped" : "Last changes failed"
             }
             Label {
                 objectName: "result-detail"
                 size: 16; color: Theme.body; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap
-                text: !app.applyResult ? "" : app.checkingInterface ? app.checkTimeLeft()
+                text: !app.applyResult ? "" : app.applyResult.outcome === "failed" && !app.safetyTitle(app.applyResult).match(/undo|without mods/i) ? app.applyResult.error
+                    : app.checkingInterface ? app.checkTimeLeft()
                     : app.applyResult.safety && app.applyResult.safety.message && app.safetyTitle(app.applyResult) !== "" ? app.applyResult.safety.message
                     : app.applyResult.outcome === "failed" ? app.applyResult.error
                     : app.applyResult.finishedAt ? "Finished " + new Date(app.applyResult.finishedAt).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""

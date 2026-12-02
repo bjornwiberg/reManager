@@ -57,6 +57,8 @@ type fakeTablet struct {
 	commands []string
 	failRun  func(cmd string) bool
 	download func(url, dest string) error
+	// simulateFix is what apk fix --simulate prints (which packages it would reinstall).
+	simulateFix func() string
 	// installedAfter is what Vellum's installed database becomes when an apk transaction succeeds, as apk would make it.
 	installedAfter string
 	now      time.Time
@@ -94,6 +96,12 @@ func (f *fakeTablet) write(path, content string) {
 func (f *fakeTablet) store() *Store {
 	c := Tablet(filepath.Join(f.root, "snapshots"), func(ctx context.Context, cmd string) (string, error) {
 		f.commands = append(f.commands, cmd)
+		if strings.HasSuffix(cmd, " fix --simulate") {
+			if f.simulateFix != nil {
+				return f.simulateFix(), nil
+			}
+			return "OK", nil
+		}
 		if f.failRun != nil && f.failRun(cmd) {
 			return "ERROR: no", errors.New("exit 1")
 		}
@@ -360,7 +368,7 @@ func TestRestoreFailsAndPutsTheWorldBackWhenApkRefuses(t *testing.T) {
 	f.write("/home/root/.vellum/lib/apk/db/installed", strings.Replace(testDB, "P:big\nV:2.0-r0", "P:broken\nV:0.1-r0", 1))
 	before := "bettertoc\nbroken\nvemanager\nremarkable-os\nrmpp\nvellum\n"
 	f.write("/home/root/.vellum/etc/apk/world", before)
-	f.failRun = func(cmd string) bool { return strings.Contains(cmd, "--no-logfile add") }
+	f.failRun = func(cmd string) bool { return strings.Contains(cmd, "--no-logfile add") || strings.Contains(cmd, "--no-logfile fix") }
 	_, err := s.Restore(context.Background(), snap, false, nil)
 	if err == nil || !strings.Contains(err.Error(), "the list of mods is as it was before") {
 		t.Fatalf("err = %v", err)
@@ -407,12 +415,43 @@ func TestInterfaceScriptsGoThroughLauncherctlWhenInstalled(t *testing.T) {
 	}
 }
 
+// Seen on the Paper Pro: a script that failed in the restore's transaction left apk reporting "1 error" on every later run. The
+// restore runs apk fix, which reruns it on its own, and is clean when that works.
+func TestRestoreRepairsFailedScriptsWithApkFix(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	snap, _ := s.Create(context.Background(), "manual", nil)
+	f.failRun = func(cmd string) bool { return strings.Contains(cmd, "--no-logfile add") }
+	// Before the transaction nothing is broken; after it, tripletap is (its script failed in that transaction).
+	f.simulateFix = func() string {
+		for _, c := range f.commands {
+			if strings.Contains(c, "--no-logfile add --allow-untrusted") {
+				return "(1/1) Reinstalling tripletap (1.1.1-r1)\nOK"
+			}
+		}
+		return "OK"
+	}
+	notes, err := s.Restore(context.Background(), snap, false, nil)
+	if err != nil || len(notes) != 0 {
+		t.Fatalf("restore: %v %v, want it clean after apk fix", err, notes)
+	}
+	fixed := false
+	for _, c := range f.commands {
+		if strings.Contains(c, "--no-logfile fix 'tripletap'") {
+			fixed = true
+		}
+	}
+	if !fixed {
+		t.Fatalf("no apk fix after the error:\n%s", strings.Join(f.commands, "\n"))
+	}
+}
+
 // apk can exit with an error for an unrelated package's script; when the mods match the snapshot all the same, the restore succeeded.
 func TestRestoreJudgesByTheResultWhenApkReportsAnError(t *testing.T) {
 	f := newFakeTablet(t)
 	s := f.store()
 	snap, _ := s.Create(context.Background(), "manual", nil)
-	f.failRun = func(cmd string) bool { return strings.Contains(cmd, "--no-logfile add") }
+	f.failRun = func(cmd string) bool { return strings.Contains(cmd, "--no-logfile add") || strings.Contains(cmd, "--no-logfile fix") }
 	notes, err := s.Restore(context.Background(), snap, false, nil)
 	if err != nil {
 		t.Fatalf("err = %v, want success: the mods match the snapshot", err)
@@ -445,5 +484,20 @@ func TestRestoreSwapsConflictingPackagesInOneTransaction(t *testing.T) {
 	}
 	if installs != 0 || transaction != 1 {
 		t.Fatalf("commands:\n%s\nwant big installed in the same apk transaction that commits the world file", strings.Join(f.commands, "\n"))
+	}
+}
+
+// A package broken before the restore is not the restore's to repair (apk fix would reinstall it, its files and all).
+func TestRestoreLeavesPackagesBrokenBeforeAlone(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	snap, _ := s.Create(context.Background(), "manual", nil)
+	f.failRun = func(cmd string) bool { return strings.Contains(cmd, "--no-logfile add") }
+	f.simulateFix = func() string { return "(1/1) Reinstalling launcherctl (3.4-r0)\nOK" }
+	s.Restore(context.Background(), snap, false, nil)
+	for _, c := range f.commands {
+		if strings.Contains(c, "--no-logfile fix") && !strings.HasSuffix(c, "--simulate") {
+			t.Fatalf("repaired a package broken before the restore: %s", c)
+		}
 	}
 }

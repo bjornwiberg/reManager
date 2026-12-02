@@ -17,6 +17,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -586,14 +587,34 @@ func (s *Store) Restore(ctx context.Context, snap *Snapshot, stopFirst bool, pro
 		progress(strings.Join(steps, ", "))
 	}
 	apk := fmt.Sprintf("%s --root %s --install-root / --no-logfile add --allow-untrusted", shellQuote(s.c.Apk), shellQuote(s.c.VellumRoot))
+	fix := strings.Replace(apk, " add --allow-untrusted", " fix", 1)
+	brokenBefore := s.broken(ctx, fix)
 	// Exact versions first; if one cannot be had (gone from the server, not saved), the newest of it rather than nothing.
 	out, err := s.c.Run(ctx, strings.TrimSpace(apk+" "+strings.Join(args, " ")))
 	if err != nil && len(args) > 0 {
 		out, err = s.c.Run(ctx, apk+" "+strings.Join(names, " "))
 	}
 	writeFile(worldPath, world)
-	if _, err2 := s.c.Run(ctx, apk); err == nil {
-		err = err2
+	if out2, err2 := s.c.Run(ctx, apk); err == nil {
+		err, out = err2, out2
+	}
+	// Scripts of packages removed and installed in one transaction can get in each other's way (seen on the Paper Pro: launcherctl's
+	// removal and tripletap's install, both remounting the root filesystem). apk then flags the package and reports "1 error" on every
+	// later run, so a later install or removal fails. apk fix reruns their scripts in a transaction of their own.
+	// Only packages this restore left broken: ones broken before are not the restore's to touch.
+	if err != nil {
+		var repair []string
+		for _, name := range s.broken(ctx, fix) {
+			if !slices.Contains(brokenBefore, name) {
+				repair = append(repair, shellQuote(name))
+			}
+		}
+		if len(repair) > 0 {
+			progress("Repairing packages whose install scripts failed")
+			if out2, err2 := s.c.Run(ctx, fix+" "+strings.Join(repair, " ")); err2 == nil {
+				err, out = nil, out2
+			}
+		}
 	}
 
 	// Judged by the result: apk can exit with an error for an unrelated package's script while the set came out right.
@@ -652,6 +673,21 @@ func worldName(w string) string {
 		return w[:i]
 	}
 	return w
+}
+
+// broken lists the packages apk fix would reinstall: those whose scripts failed, flagged in the installed database.
+func (s *Store) broken(ctx context.Context, fix string) []string {
+	out, _ := s.c.Run(ctx, fix+" --simulate")
+	var names []string
+	for _, line := range strings.Split(out, "\n") {
+		// (1/1) Reinstalling tripletap (1.1.1-r1)
+		if i := strings.Index(line, "Reinstalling "); i >= 0 {
+			if f := strings.Fields(line[i+len("Reinstalling "):]); len(f) > 0 {
+				names = append(names, f[0])
+			}
+		}
+	}
+	return names
 }
 
 func fileExists(path string) bool {
