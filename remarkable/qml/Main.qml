@@ -7,6 +7,8 @@ import "lib/timezones.mjs" as Timezones
 // (AppLoad README): signal close, function unloading().
 Rectangle {
     id: root
+    // The Eink singleton, for the tests (which cannot import the components' singleton directly).
+    readonly property var einkForTests: Eink
     objectName: "root"
     width: 1620
     height: 2160

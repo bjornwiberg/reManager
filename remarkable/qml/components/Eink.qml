@@ -6,7 +6,8 @@ import QtQuick
 // the background (EPFramebuffer.scheduleGhostRemoval), and keep a full clear (GhostBuster.forceClearNow) for when one is really needed.
 // AppLoad runs this app's QML in xochitl's engine, so the app uses the same, found the first time it is needed (logged):
 //
-//   - after a scroll, a page turn or a view change: scheduleGhostRemoval; nothing else after a scroll;
+//   - after a scroll: nothing (scheduleGhostRemoval would redraw the whole screen, flashing everything above the list);
+//   - after a page turn or a view change: scheduleGhostRemoval;
 //   - only where that is missing, a page turn or view change asks GhostBuster for a full clear;
 //   - where neither is there (the tests, a desktop Qt), a short black flash (Main.qml) stands in, so the tests see the call.
 QtObject {
@@ -58,6 +59,10 @@ QtObject {
     // A new page or view is also where typing ends.
     function clear(reason) {
         Keyboard.hide()
+        // After a scroll, nothing: on the Paper Pro scheduleGhostRemoval redraws the whole screen, which flashes the header, the search
+        // and the chips on every scroll. xochitl's own lists leave a scroll to the list's own redraw too.
+        if (reason === "scroll")
+            return
         pending.reason = reason
         pending.interval = reason === "scroll" ? 400 : 60
         pending.restart()

@@ -473,9 +473,15 @@ QtObject {
         call("Backend.StopPlan", [planId])
     }
 
+    // The plan whose banner was dismissed while its interface check still ran: the check's end shows it again only if the changes were
+    // undone or that failed, which must be seen.
+    property string dismissedPlan: ""
     function dismissResult() {
-        // While the interface is being checked after the changes, the result stays: its banner says so, and how the check ends.
-        if (checkingInterface) return
+        if (checkingInterface && applyResult) {
+            dismissedPlan = applyResult.planId
+            applyResult = null
+            return
+        }
         applyResult = null
         call("Backend.ClearLastPlan", [])
     }
@@ -558,7 +564,11 @@ QtObject {
             finishPlan(data)
             break
         case "plan:safety":
-            if (!applying) applyResult = data
+            if (!applying) {
+                var health = data.safety ? data.safety.health : ""
+                var undone = health === "rolled-back" || health === "rollback-failed" || health === "rolling-back"
+                if (data.planId !== dismissedPlan || undone) applyResult = data
+            }
             if (!data.safety || data.safety.health !== "rolling-back") applyStep = ""
             loadSafety()
             if (data.safety && data.safety.health === "rolled-back") loadInstalled()

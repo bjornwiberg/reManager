@@ -324,10 +324,18 @@ TestCase {
         tryVerify(function() { return !flash.visible }, 2000)
         var seen = false
         flash.visibleChanged.connect(function() { if (flash.visible) seen = true })
+        // As on the tablet, where the framebuffer's ghost removal is there: a scroll must not ask for it either (it redraws the whole
+        // screen on a Paper Pro, flashing everything above the list).
+        var ghostRemovals = 0
+        var eink = root.einkForTests
+        eink.resolved = true
+        eink.framebuffer = { scheduleGhostRemoval: function() { ghostRemovals++ } }
         mouseDrag(flick, flick.width / 2, flick.height * 0.8, 0, -flick.height * 0.5)
         tryVerify(function() { return flick.contentY > 0 && !flick.moving }, 3000, "it scrolled")
         wait(800)
         verify(!seen, "a scroll cleared the whole screen")
+        compare(ghostRemovals, 0, "a scroll asked for ghost removal, which redraws the whole screen")
+        eink.framebuffer = null
         root.section = "system"
         tryVerify(function() { return seen }, 2000, "a view change clears it")
         root.section = "mods"
@@ -779,14 +787,22 @@ TestCase {
         verify(findChild(root, "restore-progress").visible)
     }
 
-    // Done on the Applying view leaves the result while the interface is checked, so the banner says so.
-    function test_doneKeepsTheCheckingBanner() {
+    // ✕ hides the banner while the interface is checked; the check's end brings it back only when the changes were undone.
+    function test_dismissingTheCheckingBanner() {
         var root = start({})
         var state = app(root)
-        state.applyResult = { planId: "p", outcome: "succeeded", done: ["install"], request: {}, safety: { health: "checking", snapshot: "s1" } }
-        state.dismissResult()
-        verify(state.applyResult !== null)
-        compare(fake.callsTo("Backend.ClearLastPlan").length, 0)
+        var checking = { planId: "p", outcome: "succeeded", done: ["install"], request: {}, safety: { health: "checking", snapshot: "s1" } }
+        state.applyResult = checking
+        tryCompare(findChild(root, "result-banner"), "visible", true)
+        click(root, "dismiss-result")
+        tryCompare(findChild(root, "result-banner"), "visible", false)
+        compare(fake.callsTo("Backend.ClearLastPlan").length, 0, "the result stays in the backend until the check ends")
+        fake.emitEvent("plan:safety", Object.assign({}, checking, { safety: { health: "healthy", snapshot: "s1" } }))
+        wait(100)
+        verify(!findChild(root, "result-banner").visible, "a healthy end stays dismissed")
+        state.applyResult = checking
+        click(root, "dismiss-result")
+        fake.emitEvent("plan:safety", Object.assign({}, checking, { safety: { health: "rolled-back", snapshot: "s1", message: "The interface crashed 2 times after the changes." } }))
         tryCompare(findChild(root, "result-banner"), "visible", true)
     }
 
