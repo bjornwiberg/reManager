@@ -548,68 +548,74 @@ func (s *Store) Restore(ctx context.Context, snap *Snapshot, stopFirst bool, pro
 		s.c.Run(ctx, StopModsScript())
 	}
 
-	files := map[string]string{}
-	for _, p := range snap.Packages {
-		if p.File != "" {
-			files[p.Name] = filepath.Join(s.storeDir(), p.File)
-		}
-	}
-	var install []string
+	// One apk transaction: the snapshot's world file, with the saved files (or name=version from Vellum's server for packages not saved)
+	// given to the same add, so apk installs the exact versions, removes what the snapshot did not have, and swaps packages that conflict
+	// (launcherctl and tripletap cannot be installed together) in one go. Then the pins the arguments added to the world file are dropped
+	// with a second commit, which changes nothing else.
+	var args, names []string
 	for _, c := range diff.Install {
-		if f, ok := files[c.Name]; ok {
-			if _, err := os.Stat(f); err == nil {
-				install = append(install, shellQuote(f))
-				continue
-			}
-		}
-		install = append(install, shellQuote(c.Name+"="+c.To))
-	}
-	if len(install) > 0 {
-		progress(fmt.Sprintf("Installing %d %s at the snapshot's versions", len(diff.Install), plural(len(diff.Install), "mod", "mods")))
-		out, err := s.c.Run(ctx, shellQuote(s.c.Vellum)+" add --allow-untrusted "+strings.Join(install, " "))
-		if err != nil {
-			// One package that cannot be had at its version should not stop the rest: install them one by one, the newest as a last resort.
-			for _, c := range diff.Install {
-				arg := shellQuote(c.Name + "=" + c.To)
-				if f, ok := files[c.Name]; ok {
+		arg := shellQuote(c.Name + "=" + c.To)
+		for _, p := range snap.Packages {
+			if p.Name == c.Name && p.File != "" {
+				if f := filepath.Join(s.storeDir(), p.File); fileExists(f) {
 					arg = shellQuote(f)
 				}
-				if _, err := s.c.Run(ctx, shellQuote(s.c.Vellum)+" add --allow-untrusted "+arg); err != nil {
-					if _, err := s.c.Run(ctx, shellQuote(s.c.Vellum)+" add "+shellQuote(c.Name)); err != nil {
-						notes = append(notes, fmt.Sprintf("%s could not be installed (%s)", c.Name, firstLine(out)))
-					} else {
-						notes = append(notes, fmt.Sprintf("%s was installed at its newest version, not %s", c.Name, c.To))
-					}
-				}
 			}
 		}
+		args = append(args, arg)
+		names = append(names, shellQuote(c.Name))
 	}
-
 	progress("Putting back the snapshot's list of mods")
 	worldPath := s.host(filepath.Join(s.c.VellumRoot, "etc/apk/world"))
 	before, err := os.ReadFile(worldPath)
 	if err != nil {
 		return notes, err
 	}
-	world := strings.Join(restoredWorld(snap.World, strings.Fields(string(before))), "\n") + "\n"
-	if err := writeFile(worldPath, []byte(world)); err != nil {
+	world := []byte(strings.Join(restoredWorld(snap.World, strings.Fields(string(before))), "\n") + "\n")
+	if err := writeFile(worldPath, world); err != nil {
 		return notes, err
 	}
-	// Committing the world file (apk add with no packages, with the options vellum itself gives apk: its root, files installed under /)
-	// drops the pins the file installs added and removes what nothing asks for any more; installed versions that satisfy the world stay
-	// as they are. If apk refuses, the world file goes back as it was, and the restore failed.
-	if len(diff.Remove) > 0 {
-		progress(fmt.Sprintf("Removing %d %s the snapshot did not have", len(diff.Remove), plural(len(diff.Remove), "mod", "mods")))
+	steps := []string{}
+	if len(diff.Install) > 0 {
+		steps = append(steps, fmt.Sprintf("Installing %d %s at the snapshot's versions", len(diff.Install), plural(len(diff.Install), "mod", "mods")))
 	}
-	if out, err := s.c.Run(ctx, fmt.Sprintf("%s --root %s --install-root / --no-logfile add", shellQuote(s.c.Apk), shellQuote(s.c.VellumRoot))); err != nil {
-		// apk can exit with an error for a script of an unrelated package while the set came out right: judge by the result.
-		if after, derr := s.Diff(snap); derr == nil && after.Empty() {
-			notes = append(notes, "Vellum reported a problem, but the mods match the snapshot: "+strings.TrimSpace(lastLines(out, 2)))
+	if len(diff.Remove) > 0 {
+		steps = append(steps, fmt.Sprintf("removing %d the snapshot did not have", len(diff.Remove)))
+	}
+	if len(steps) > 0 {
+		progress(strings.Join(steps, ", "))
+	}
+	apk := fmt.Sprintf("%s --root %s --install-root / --no-logfile add --allow-untrusted", shellQuote(s.c.Apk), shellQuote(s.c.VellumRoot))
+	// Exact versions first; if one cannot be had (gone from the server, not saved), the newest of it rather than nothing.
+	out, err := s.c.Run(ctx, strings.TrimSpace(apk+" "+strings.Join(args, " ")))
+	if err != nil && len(args) > 0 {
+		out, err = s.c.Run(ctx, apk+" "+strings.Join(names, " "))
+	}
+	writeFile(worldPath, world)
+	if _, err2 := s.c.Run(ctx, apk); err == nil {
+		err = err2
+	}
+
+	// Judged by the result: apk can exit with an error for an unrelated package's script while the set came out right.
+	after, derr := s.Diff(snap)
+	if derr != nil {
+		return notes, derr
+	}
+	if len(after.Remove) > 0 || (err != nil && !after.Empty()) {
+		writeFile(worldPath, before)
+		s.c.Run(ctx, apk)
+		s.c.Run(ctx, StartScript())
+		return notes, fmt.Errorf("Vellum could not apply the snapshot (%s); the list of mods is as it was before", strings.TrimSpace(lastLines(out, 3)))
+	}
+	for _, c := range after.Install {
+		if c.From == "" {
+			notes = append(notes, c.Name+" could not be installed")
 		} else {
-			writeFile(worldPath, before)
-			s.c.Run(ctx, StartScript())
-			return notes, fmt.Errorf("Vellum could not apply the snapshot's list of mods (%s); the list is as it was before", strings.TrimSpace(lastLines(out, 3)))
+			notes = append(notes, fmt.Sprintf("%s is at %s, not the snapshot's %s (that version could not be had)", c.Name, c.From, c.To))
 		}
+	}
+	if err != nil {
+		notes = append(notes, "Vellum reported a problem, but the mods match the snapshot: "+strings.TrimSpace(lastLines(out, 2)))
 	}
 
 	progress("Restarting the interface with mods")
@@ -646,6 +652,11 @@ func worldName(w string) string {
 		return w[:i]
 	}
 	return w
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func writeFile(path string, data []byte) error {

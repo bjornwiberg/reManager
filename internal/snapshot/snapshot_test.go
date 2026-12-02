@@ -57,6 +57,8 @@ type fakeTablet struct {
 	commands []string
 	failRun  func(cmd string) bool
 	download func(url, dest string) error
+	// installedAfter is what Vellum's installed database becomes when an apk transaction succeeds, as apk would make it.
+	installedAfter string
 	now      time.Time
 }
 
@@ -94,6 +96,9 @@ func (f *fakeTablet) store() *Store {
 		f.commands = append(f.commands, cmd)
 		if f.failRun != nil && f.failRun(cmd) {
 			return "ERROR: no", errors.New("exit 1")
+		}
+		if f.installedAfter != "" && strings.Contains(cmd, "--no-logfile add") {
+			f.write("/home/root/.vellum/lib/apk/db/installed", f.installedAfter)
 		}
 		if m := regexp.MustCompile(`--output '([^']+)'`).FindStringSubmatch(cmd); m != nil {
 			os.WriteFile(m[1], []byte("rebuilt apk"), 0o644)
@@ -204,6 +209,7 @@ func TestDiffAndRestore(t *testing.T) {
 	}
 
 	f.commands = nil
+	f.installedAfter = testDB
 	var steps []string
 	notes, err := s.Restore(context.Background(), snap, true, func(s string) { steps = append(steps, s) })
 	if err != nil || len(notes) != 0 {
@@ -213,10 +219,10 @@ func TestDiffAndRestore(t *testing.T) {
 	if !strings.HasPrefix(f.commands[0], "systemctl reset-failed xochitl") || !strings.Contains(f.commands[0], "xovi/stock") {
 		t.Fatalf("first command %q: the interface should run without mods during the restore", f.commands[0])
 	}
-	if !strings.Contains(all, "add --allow-untrusted '"+filepath.Join(f.root, "snapshots/store/bettertoc-1.5.1-r1.apk")+"' 'big=2.0-r0'") {
+	if !strings.Contains(all, "--install-root / --no-logfile add --allow-untrusted '"+filepath.Join(f.root, "snapshots/store/bettertoc-1.5.1-r1.apk")+"' 'big=2.0-r0'") {
 		t.Fatalf("installs: %s", all)
 	}
-	if !strings.Contains(all, "--no-logfile add") || !strings.HasSuffix(all, StartScript()) {
+	if strings.Contains(all, "vellum' add") || !strings.HasSuffix(all, StartScript()) {
 		t.Fatalf("commit and restart: %s", all)
 	}
 	world, _ := os.ReadFile(filepath.Join(f.root, "home/root/.vellum/etc/apk/world"))
@@ -261,7 +267,7 @@ func TestRestoreFallsBackPerPackage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(notes) != 1 || !strings.Contains(notes[0], "big was installed at its newest version") {
+	if len(notes) != 1 || !strings.Contains(notes[0], "big is at 3.0-r0, not the snapshot's 2.0-r0") {
 		t.Fatalf("notes = %v", notes)
 	}
 }
@@ -325,6 +331,7 @@ func TestRestoreFromAWorkingInterfaceRestartsItOnce(t *testing.T) {
 	snap, _ := s.Create(context.Background(), "manual", nil)
 	f.write("/home/root/.vellum/lib/apk/db/installed", strings.Replace(testDB, "V:1.5.1-r1", "V:1.5.3-r1", 1))
 	f.commands = nil
+	f.installedAfter = testDB
 	if _, err := s.Restore(context.Background(), snap, false, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -353,9 +360,9 @@ func TestRestoreFailsAndPutsTheWorldBackWhenApkRefuses(t *testing.T) {
 	f.write("/home/root/.vellum/lib/apk/db/installed", strings.Replace(testDB, "P:big\nV:2.0-r0", "P:broken\nV:0.1-r0", 1))
 	before := "bettertoc\nbroken\nvemanager\nremarkable-os\nrmpp\nvellum\n"
 	f.write("/home/root/.vellum/etc/apk/world", before)
-	f.failRun = func(cmd string) bool { return strings.HasSuffix(cmd, "--no-logfile add") }
+	f.failRun = func(cmd string) bool { return strings.Contains(cmd, "--no-logfile add") }
 	_, err := s.Restore(context.Background(), snap, false, nil)
-	if err == nil || !strings.Contains(err.Error(), "the list is as it was before") {
+	if err == nil || !strings.Contains(err.Error(), "the list of mods is as it was before") {
 		t.Fatalf("err = %v", err)
 	}
 	world, _ := os.ReadFile(filepath.Join(f.root, "home/root/.vellum/etc/apk/world"))
@@ -405,12 +412,38 @@ func TestRestoreJudgesByTheResultWhenApkReportsAnError(t *testing.T) {
 	f := newFakeTablet(t)
 	s := f.store()
 	snap, _ := s.Create(context.Background(), "manual", nil)
-	f.failRun = func(cmd string) bool { return strings.HasSuffix(cmd, "--no-logfile add") }
+	f.failRun = func(cmd string) bool { return strings.Contains(cmd, "--no-logfile add") }
 	notes, err := s.Restore(context.Background(), snap, false, nil)
 	if err != nil {
 		t.Fatalf("err = %v, want success: the mods match the snapshot", err)
 	}
 	if len(notes) != 1 || !strings.Contains(notes[0], "the mods match the snapshot") {
 		t.Fatalf("notes = %v", notes)
+	}
+}
+
+// Seen on the Paper Pro: tripletap and launcherctl cannot be installed together. Restoring a set with tripletap from one with launcherctl
+// must swap them in one apk transaction, not install tripletap first (refused while launcherctl is there) and remove launcherctl after.
+func TestRestoreSwapsConflictingPackagesInOneTransaction(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	snap, _ := s.Create(context.Background(), "manual", nil)
+	f.write("/home/root/.vellum/lib/apk/db/installed", strings.Replace(testDB, "P:big\nV:2.0-r0", "P:launcherctl\nV:3.4-r0", 1))
+	f.commands = nil
+	f.installedAfter = testDB
+	if notes, err := s.Restore(context.Background(), snap, false, nil); err != nil || len(notes) != 0 {
+		t.Fatalf("restore: %v %v", err, notes)
+	}
+	var installs, transaction int
+	for _, c := range f.commands {
+		if strings.Contains(c, "vellum' add") {
+			installs++
+		}
+		if strings.Contains(c, "--no-logfile add --allow-untrusted '") && strings.Contains(c, "big") {
+			transaction++
+		}
+	}
+	if installs != 0 || transaction != 1 {
+		t.Fatalf("commands:\n%s\nwant big installed in the same apk transaction that commits the world file", strings.Join(f.commands, "\n"))
 	}
 }
