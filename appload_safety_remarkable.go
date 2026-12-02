@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"golang.org/x/sys/unix"
 
 	"reManager/internal/httputil"
 	"reManager/internal/snapshot"
@@ -54,9 +55,17 @@ type safetySettings struct {
 	AutoRollback bool `json:"autoRollback"`
 }
 
+func loadSafetySettings(path string) safetySettings {
+	settings := safetySettings{AutoRollback: true}
+	if data, err := os.ReadFile(path); err == nil {
+		json.Unmarshal(data, &settings)
+	}
+	return settings
+}
+
 type safety struct {
 	b            *appLoadBridge
-	store        *snapshot.Store
+	dir          string
 	settingsPath string
 	run          snapshot.Runner
 
@@ -65,14 +74,38 @@ type safety struct {
 }
 
 func newSafety(b *appLoadBridge, stateDir string) *safety {
-	run := shellRunner
-	return &safety{
-		b:            b,
-		store:        snapshot.New(snapshot.Tablet(filepath.Join(stateDir, "snapshots"), run, download)),
-		settingsPath: filepath.Join(stateDir, "safety.json"),
-		run:          run,
-	}
+	return &safety{b: b, dir: stateDir, settingsPath: filepath.Join(stateDir, "safety.json"), run: shellRunner}
 }
+
+// snapshotStore is the snapshots in stateDir. Their storage is sized automatically (autoLimit), so there is nothing to set.
+func snapshotStore(stateDir string) *snapshot.Store {
+	c := snapshot.Tablet(filepath.Join(stateDir, "snapshots"), shellRunner, download)
+	c.MaxTotal = autoLimit(snapshot.New(c).Usage().Needed, freeSpace(stateDir))
+	return snapshot.New(c)
+}
+
+// autoLimit sizes the snapshots' storage from the installed mods: room for three times their size (the current set and earlier
+// versions after changes), at least the default, but never more than a tenth of the free space.
+func autoLimit(needed, free int64) int64 {
+	limit := 3 * needed
+	if limit < snapshot.DefaultLimit {
+		limit = snapshot.DefaultLimit
+	}
+	if free > 0 && limit > free/10 {
+		limit = free / 10
+	}
+	return limit
+}
+
+func freeSpace(dir string) int64 {
+	var fs unix.Statfs_t
+	if unix.Statfs(dir, &fs) != nil {
+		return 0
+	}
+	return int64(fs.Bavail) * int64(fs.Bsize)
+}
+
+func (s *safety) store() *snapshot.Store { return snapshotStore(s.dir) }
 
 // shellRunner runs a script on this tablet (the daemon runs on it, as root).
 func shellRunner(ctx context.Context, script string) (string, error) {
@@ -106,19 +139,35 @@ func download(ctx context.Context, url, dest string) error {
 	return f.Close()
 }
 
-func (s *safety) settings() safetySettings {
-	settings := safetySettings{AutoRollback: true}
-	if data, err := os.ReadFile(s.settingsPath); err == nil {
-		json.Unmarshal(data, &settings)
-	}
-	return settings
+func (s *safety) settings() safetySettings { return loadSafetySettings(s.settingsPath) }
+
+func (s *safety) saveSettings(settings safetySettings) error {
+	data, _ := json.Marshal(settings)
+	return os.WriteFile(s.settingsPath, data, 0o600)
 }
 
 func (s *safety) setAutoRollback(on bool) error {
 	settings := s.settings()
 	settings.AutoRollback = on
-	data, _ := json.Marshal(settings)
-	return os.WriteFile(s.settingsPath, data, 0o600)
+	return s.saveSettings(settings)
+}
+
+// safetyStatus is the settings with what the System view says about the snapshots' storage: how much they use, the automatic limit,
+// how much saving every mod would take, and the space free on /home.
+type safetyStatus struct {
+	safetySettings
+	UsedMB  int `json:"usedMB"`
+	LimitMB int `json:"limitMB"`
+	// NeededMB is the installed size of the mods: saving each once takes at most this, as package files are compressed.
+	NeededMB int `json:"neededMB"`
+	Mods     int `json:"mods"`
+	FreeMB   int `json:"freeMB"`
+}
+
+func (s *safety) status() safetyStatus {
+	mb := func(n int64) int { return int((n + 1<<19) >> 20) }
+	u := s.store().Usage()
+	return safetyStatus{safetySettings: s.settings(), UsedMB: mb(u.Used), LimitMB: mb(u.Limit), NeededMB: mb(u.Needed), Mods: u.Mods, FreeMB: mb(freeSpace(s.dir))}
 }
 
 // xochitlState is what systemd says about the interface.
@@ -183,7 +232,7 @@ func (s *safety) broken(ctx context.Context, baseline int) string {
 func (s *safety) before(planID string) (*planSafety, int) {
 	st := s.xochitl(s.b.ctx)
 	s.b.DispatchWailsEvent(&application.CustomEvent{Name: eventSnapshotProgress, Data: map[string]string{"job": planID, "step": "Saving your current mods"}})
-	snap, err := s.store.Create(s.b.ctx, "pre-apply", func(step string) {
+	snap, err := s.store().Create(s.b.ctx, "pre-apply", func(step string) {
 		s.b.DispatchWailsEvent(&application.CustomEvent{Name: eventSnapshotProgress, Data: map[string]string{"job": planID, "step": step}})
 	})
 	if err != nil {
@@ -208,18 +257,18 @@ func (s *safety) after(planID string, result *planSafety, baseline int, update f
 		result.Health = "healthy"
 		update()
 		// The set that works becomes the known good one.
-		if snap, err := s.store.Create(ctx, "known-good", nil); err == nil {
-			s.store.MarkKnownGood(snap.ID)
+		if snap, err := s.store().Create(ctx, "known-good", nil); err == nil {
+			s.store().MarkKnownGood(snap.ID)
 		}
 		return
 	}
 	log.Printf("plan %s: %s Rolling back to %s", planID, reason, result.Snapshot)
 	result.Health, result.Message = "rolling-back", reason
 	update()
-	snap, err := s.store.Get(result.Snapshot)
+	snap, err := s.store().Get(result.Snapshot)
 	var notes []string
 	if err == nil {
-		notes, err = s.store.Restore(ctx, snap, func(step string) {
+		notes, err = s.store().Restore(ctx, snap, func(step string) {
 			s.b.DispatchWailsEvent(&application.CustomEvent{Name: eventSnapshotProgress, Data: map[string]string{"job": planID, "step": step}})
 		})
 	}
@@ -289,11 +338,11 @@ type snapshotSummary struct {
 
 func (s *safety) list() []snapshotSummary {
 	var currentOS string
-	if snaps := s.store.List(); len(snaps) > 0 {
+	if snaps := s.store().List(); len(snaps) > 0 {
 		currentOS = snaps[0].OS
 	}
 	out := []snapshotSummary{}
-	for _, snap := range s.store.List() {
+	for _, snap := range s.store().List() {
 		out = append(out, snapshotSummary{ID: snap.ID, Created: snap.Created, Reason: snap.Reason, Mods: len(snap.Packages), KnownGood: snap.KnownGood, Unsaved: snap.Unsaved, OtherOS: currentOS != "" && snap.OS != currentOS})
 	}
 	return out
@@ -316,14 +365,14 @@ func (b *appLoadBridge) callSafety(method string, args []json.RawMessage) (any, 
 	case "Backend.Snapshots":
 		return s.list(), nil
 	case "Backend.SnapshotDiff":
-		snap, err := s.store.Get(stringArg())
+		snap, err := s.store().Get(stringArg())
 		if err != nil {
 			return nil, err
 		}
-		return s.store.Diff(snap)
+		return s.store().Diff(snap)
 	case "Backend.CreateSnapshot":
 		return s.startJob("create", func(ctx context.Context, progress func(string)) (string, []string, error) {
-			snap, err := s.store.Create(ctx, "manual", progress)
+			snap, err := s.store().Create(ctx, "manual", progress)
 			if err != nil {
 				return "", nil, err
 			}
@@ -332,17 +381,17 @@ func (b *appLoadBridge) callSafety(method string, args []json.RawMessage) (any, 
 	case "Backend.RestoreSnapshot":
 		id := stringArg()
 		return s.startJob("restore", func(ctx context.Context, progress func(string)) (string, []string, error) {
-			snap, err := s.store.Get(id)
+			snap, err := s.store().Get(id)
 			if err != nil {
 				return "", nil, err
 			}
-			notes, err := s.store.Restore(ctx, snap, progress)
+			notes, err := s.store().Restore(ctx, snap, progress)
 			return snap.ID, notes, err
 		})
 	case "Backend.MarkKnownGood":
-		return nil, s.store.MarkKnownGood(stringArg())
+		return nil, s.store().MarkKnownGood(stringArg())
 	case "Backend.SafetySettings":
-		return s.settings(), nil
+		return s.status(), nil
 	case "Backend.SetAutoRollback":
 		var on bool
 		if len(args) > 0 {

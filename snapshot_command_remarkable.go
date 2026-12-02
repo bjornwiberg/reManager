@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 
-	"path/filepath"
 	"strings"
 
 	"reManager/internal/snapshot"
@@ -29,7 +28,7 @@ func runSnapshotCommand(args []string) error {
 	if err != nil {
 		return err
 	}
-	store := snapshot.New(snapshot.Tablet(filepath.Join(dir, "snapshots"), shellRunner, download))
+	store := snapshotStore(dir)
 	ctx := context.Background()
 	progress := func(step string) { fmt.Println(step + "…") }
 	arg := func() (string, error) {

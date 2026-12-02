@@ -730,6 +730,23 @@ TestCase {
         compare(state.safetyTitle(state.applyResult), "Changes undone")
     }
 
+    function test_snapshotStorageIsSizedAutomatically() {
+        var root = start({ "Backend.SafetySettings": { autoRollback: true, usedMB: 9, limitMB: 537, neededMB: 179, mods: 34, freeMB: 45000 } })
+        var state = app(root)
+        click(root, "segment-system")
+        tryVerify(function() { return state.storageText() !== "" }, 3000)
+        compare(state.storageText(), "Using 9 MB of up to 537 MB, sized automatically for your 34 mods (179 MB installed)")
+        compare(state.storageNote(), "")
+        state.safetyStatus = { autoRollback: true, usedMB: 290, limitMB: 300, neededMB: 410, mods: 40, freeMB: 3000 }
+        verify(state.storageNote().indexOf("Not enough free space") >= 0)
+    }
+
+    function test_systemShowsVeManagersVersion() {
+        var root = start({ "SystemService.GetAppVersion": "1.2.0" })
+        click(root, "segment-system")
+        tryCompare(findChild(findChild(root, "fact-veManager"), "fact-value"), "text", "1.2.0")
+    }
+
     function test_systemViewTurnsOffAutomaticUpdates() {
         var root = start({ "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true }, "PackagesService.RunSystemTask": null })
         click(root, "segment-system")

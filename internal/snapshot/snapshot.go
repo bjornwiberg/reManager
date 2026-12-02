@@ -36,8 +36,7 @@ type Config struct {
 	Vellum     string // the vellum command
 	Apk        string // Vellum's apk (apk.vellum), for mkpkg and committing the world file
 	Repo       string // Vellum's package server
-	MaxTotal   int64  // the store's size limit
-	MaxPackage int64  // packages larger than this are not saved; a restore takes them from the server
+	MaxTotal   int64  // the store's size limit; a package that does not fit is not saved, and a restore takes it from the server
 	Keep       int    // snapshots kept apart from the known good one
 	Run        Runner
 	Download   Downloader
@@ -53,14 +52,16 @@ func Tablet(dir string, run Runner, download Downloader) Config {
 		Vellum:     "/home/root/.vellum/bin/vellum",
 		Apk:        "/home/root/.vellum/bin/apk.vellum",
 		Repo:       "https://packages.vellum.delivery",
-		MaxTotal:   500 << 20,
-		MaxPackage: 50 << 20,
+		MaxTotal:   DefaultLimit,
 		Keep:       5,
 		Run:        run,
 		Download:   download,
 		Now:        time.Now,
 	}
 }
+
+// DefaultLimit is the store's default size limit.
+const DefaultLimit = 500 << 20
 
 // Self is veManager's own package: a restore never removes or changes it, so it cannot take itself away mid-restore.
 const Self = "vemanager"
@@ -196,7 +197,7 @@ func (s *Store) save(ctx context.Context, p installedPackage, scripts map[string
 			return file, strings.TrimSpace(string(source))
 		}
 	}
-	if p.installedSize > s.c.MaxPackage {
+	if p.installedSize > s.c.MaxTotal {
 		return "", ""
 	}
 	if s.storeSize()+p.installedSize > s.c.MaxTotal {
@@ -412,6 +413,28 @@ func (s *Store) Prune() {
 			os.Remove(filepath.Join(s.storeDir(), e.Name()))
 		}
 	}
+}
+
+// Usage is how much the store holds now, and how much saving every installed mod once would take: their installed size, an upper
+// bound, as package files are compressed.
+type Usage struct {
+	Used   int64 `json:"used"`
+	Needed int64 `json:"needed"`
+	Mods   int   `json:"mods"`
+	Limit  int64 `json:"limit"`
+}
+
+func (s *Store) Usage() Usage {
+	u := Usage{Used: s.storeSize(), Limit: s.c.MaxTotal}
+	if pkgs, err := s.installed(); err == nil {
+		for _, p := range pkgs {
+			if managed(p.name) {
+				u.Needed += p.installedSize
+				u.Mods++
+			}
+		}
+	}
+	return u
 }
 
 func (s *Store) storeSize() int64 {

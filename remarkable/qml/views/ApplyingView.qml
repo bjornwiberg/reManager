@@ -34,6 +34,7 @@ Rectangle {
             objectName: "applying-title"
             size: 36; bold: true; width: parent.width
             text: !view.result ? (view.app.stopRequested ? "Stopping…" : "Applying changes")
+                : view.app.safetyTitle(view.result) !== "" ? view.app.safetyTitle(view.result)
                 : view.result.outcome === "succeeded" ? "Changes applied"
                 : view.result.outcome === "stopped" ? "Stopped"
                 : "Changes failed"
@@ -52,7 +53,9 @@ Rectangle {
             visible: text !== ""
             width: parent.width; size: 17; bold: true
             text: !view.result ? (view.app.applyStep ? "Saving your current mods first, to go back to if needed: " + view.app.applyStep : "")
-                : view.app.safetyTitle(view.result) !== "" ? view.app.safetyTitle(view.result) + (view.result.safety.message ? ". " + view.result.safety.message : "")
+                : view.result.safety && view.result.safety.health === "checking" ? "veManager watches the interface for 3 minutes. If it keeps crashing, your mods from before are put back by themselves."
+                : view.result.safety && view.result.safety.health === "rolling-back" ? (view.result.safety.message || "") + (view.app.applyStep ? " " + view.app.applyStep + "…" : "")
+                : view.app.safetyTitle(view.result) !== "" ? (view.result.safety.message || "")
                 : view.result.safety && view.result.safety.health === "healthy" ? "The interface works with these changes; this set is now your known good one." : ""
         }
     }

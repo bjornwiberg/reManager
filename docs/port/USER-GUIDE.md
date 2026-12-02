@@ -133,10 +133,23 @@ The view scrolls when it is taller than the screen; in landscape it has two colu
 
 veManager keeps a **known good set** of mods to go back to.
 
-- **Before every change** it applies, veManager takes a **snapshot**: which mods are installed, at which versions, with the package files needed to put exactly that set back. It downloads each version's signed file from Vellum, or, if Vellum no longer has that build, rebuilds it from the installed files. Snapshots use at most 500 MB; mods larger than 50 MB are not saved and come from Vellum on a restore, possibly as a newer build.
+- **Before every change** it applies, veManager takes a **snapshot**: which mods are installed, at which versions, with the package files needed to put exactly that set back. It downloads each version's signed file from Vellum, or, if Vellum no longer has that build, rebuilds it from the installed files. Their storage is sized automatically, with nothing to set: room for three times the size of your mods, at least 500 MB, and never more than a tenth of the tablet's free space (System › Safety › Snapshot storage shows the figures). A mod that does not fit is not saved and comes from Vellum on a restore, possibly as a newer build.
 - **After the change**, it watches the interface for 3 minutes. If the interface crashes twice (or hangs, which the tablet treats as a crash), the changes broke it: veManager starts the interface without mods, **puts back the mods from before**, and starts it with mods again, before the tablet's limit of 4 failed starts sends it to emergency mode. The banner says **Changes undone** and why. If the interface stays up, that set becomes the **known good** snapshot (★).
 - **System › Safety** lists the snapshots. **Restore…** shows what would change (versions, mods added or removed) and then puts that set back. **Take snapshot** saves the set you have now. **Automatic rollback** can be turned off.
 - Snapshots are only restored on the OS version they were taken on; after an OS update, older ones are marked **other OS version**.
+
+### What a rollback looks like
+
+1. **Saving your mods first.** Applying starts with a snapshot of the mods you have; the first one takes a few seconds per mod, later ones only save what changed.
+2. **Checking the interface.** After the changes, veManager watches the interface for 3 minutes. The banner says **Checking the interface after the changes**, and anything else you stage waits: Apply is greyed out until the check has finished.
+3. **Undoing the changes.** If the interface crashes twice (or hangs, which the tablet treats as a crash), veManager acts before the tablet's limit of 4 failed starts sends it to emergency mode: it starts the interface without mods, puts back your mods from before, and starts it with mods again.
+4. **The result.** The banner says **Changes undone** and why; tap it for the details.
+
+<img src="screenshots/rollback-saving.png" width="200" alt="Saving the current mods first"> <img src="screenshots/rollback-checking.png" width="200" alt="Checking the interface after the changes"> <img src="screenshots/rollback-blocked.png" width="200" alt="Apply waits while the interface is checked"> <img src="screenshots/rollback-undoing.png" width="200" alt="Undoing the changes after two crashes"> <img src="screenshots/rollback-undone.png" width="200" alt="The banner: Changes undone, and why">
+
+When the interface stays up instead, the changes are kept and that set becomes your **★ known good** snapshot:
+
+<img src="screenshots/rollback-healthy.png" width="200" alt="The interface works with the changes; this set is now the known good one">
 
 What it does not cover: settings and files mods write after they are installed, changes made outside Vellum, and a mod that breaks part of the interface without crashing it. Restore by hand for those.
 

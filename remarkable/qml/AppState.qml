@@ -80,15 +80,21 @@ QtObject {
     // changes that would take it out with something it needs (appload, xovi…) cannot be applied.
     readonly property string selfName: "vemanager"
     readonly property bool removesSelf: plan.remove.indexOf(selfName) >= 0 || resolution.impliedRemovals.indexOf(selfName) >= 0
-    readonly property string planDetail: removesSelf ? "These changes would remove veManager itself; remove it over SSH instead" : Plan.detail(plan, resolution)
+    readonly property string planDetail: removesSelf ? "These changes would remove veManager itself; remove it over SSH instead"
+        : checkingInterface ? "Checking the interface after the last changes; apply these once that has finished"
+        : safetyBusy ? "A snapshot is being taken or restored; apply once it has finished"
+        : Plan.detail(plan, resolution)
     readonly property bool canApply: planCount > 0 && !applying && !solving && !resolution.conflict && resolution.questions.length === 0 && !removesSelf
+        && !checkingInterface && !safetyBusy
     readonly property int upgradeCount: Object.keys(upgrades || {}).length
     readonly property int installedCount: Object.keys(installed || {}).length
     readonly property bool autoUpdatesOn: !!(updateService && updateService.enabled)
 
     // Safety (docs/port/M7-snapshots.md): the snapshots, automatic rollback, and a snapshot taken or restored by hand.
+    property string appVersion: ""      // veManager's version (SystemService.GetAppVersion), shown in System
     property var snapshots: []
     property bool autoRollback: true
+    property var safetyStatus: null     // the snapshots' storage: usedMB, limitMB (automatic), neededMB, mods, freeMB
     property var snapshotJob: null      // {id, kind, step, done, ok, error, notes}
     property string applyStep: ""       // the snapshot step while a plan saves the current mods first
     readonly property bool safetyBusy: !!snapshotJob && !snapshotJob.done
@@ -97,7 +103,7 @@ QtObject {
 
     function loadSafety() {
         call("Backend.Snapshots", [], function(list) { snapshots = list || [] })
-        call("Backend.SafetySettings", [], function(s) { autoRollback = !s || s.autoRollback !== false })
+        call("Backend.SafetySettings", [], function(s) { safetyStatus = s; autoRollback = !s || s.autoRollback !== false })
     }
     function setAutoRollback(on) {
         call("Backend.SetAutoRollback", [on], function() { autoRollback = on })
@@ -109,6 +115,18 @@ QtObject {
     function restoreSnapshot(id) {
         call("Backend.RestoreSnapshot", [id], function(job) { snapshotJob = { id: job, kind: "restore", step: "Starting", done: false } },
             function(err) { snapshotJob = { id: "", kind: "restore", done: true, ok: false, error: String(err) } })
+    }
+    // What System says about the snapshots' storage, sized automatically by the backend.
+    function storageText() {
+        var s = safetyStatus
+        if (!s || !s.limitMB) return ""
+        var size = function(mb) { return mb >= 1024 ? (Math.round(mb / 102.4) / 10) + " GB" : mb + " MB" }
+        return "Using " + size(s.usedMB) + " of up to " + size(s.limitMB) + ", sized automatically for your " + s.mods + (s.mods === 1 ? " mod" : " mods") + " (" + size(s.neededMB) + " installed)"
+    }
+    function storageNote() {
+        var s = safetyStatus
+        if (!s || !s.limitMB || s.neededMB <= s.limitMB) return ""
+        return "<b>Not enough free space to save every mod.</b> Those not saved come from Vellum on a restore, possibly as a newer version. Free up space on the tablet to save them all."
     }
     function markKnownGood(id) { call("Backend.MarkKnownGood", [id], function() { loadSafety() }) }
     function snapshotDiff(id, onResult) { call("Backend.SnapshotDiff", [id], onResult, function() { onResult(null) }) }
@@ -238,6 +256,7 @@ QtObject {
         call("DeviceService.CheckHashtabVersion", [], function(h) { hashtab = h })
         loadOSReview()
         loadSafety()
+        call("SystemService.GetAppVersion", [], function(v) { appVersion = v || "" })
     }
 
     // resumeFrom picks up a plan that was running when this frontend attached.
@@ -509,11 +528,12 @@ QtObject {
             break
         case "plan:safety":
             if (!applying) applyResult = data
+            if (!data.safety || data.safety.health !== "rolling-back") applyStep = ""
             loadSafety()
             if (data.safety && data.safety.health === "rolled-back") loadInstalled()
             break
         case "snapshot:progress":
-            if (applying && data.job === planId) applyStep = data.step
+            if (data.job === planId) applyStep = data.step
             else if (snapshotJob && data.job === snapshotJob.id) snapshotJob = Object.assign({}, snapshotJob, { step: data.step })
             break
         case "snapshot:done":

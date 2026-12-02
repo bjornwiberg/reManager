@@ -51,6 +51,7 @@ Item {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
                 "Backend.Snapshots": demoSnapshots(),
+                "Backend.SafetySettings": { autoRollback: true, usedMB: 9, limitMB: 537, neededMB: 179, mods: 34, freeMB: 45000 },
                 "ConnectionService.GetCurrentConnection": { deviceType: data.device, deviceId: "demo" },
                 "DeviceService.GetDeviceInfo": deviceInfo(data.device),
                 "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true },
@@ -87,6 +88,7 @@ Item {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
                 "Backend.Snapshots": demoSnapshots(),
+                "Backend.SafetySettings": { autoRollback: true, usedMB: 9, limitMB: 537, neededMB: 179, mods: 34, freeMB: 45000 },
                 "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
                 "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
                 "PackagesService.GetInstalledPackagesWithVersions": { "vemanager": "0.1.0-r12", "appload": "0.6.0-r2" },
@@ -113,6 +115,7 @@ Item {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
                 "Backend.Snapshots": demoSnapshots(),
+                "Backend.SafetySettings": { autoRollback: true, usedMB: 9, limitMB: 537, neededMB: 179, mods: 34, freeMB: 45000 },
                 "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
                 "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
                 "PackagesService.GetPackages": list
@@ -145,6 +148,7 @@ Item {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
                 "Backend.Snapshots": demoSnapshots(),
+                "Backend.SafetySettings": { autoRollback: true, usedMB: 9, limitMB: 537, neededMB: 179, mods: 34, freeMB: 45000 },
                 "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
                 "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
                 "PackagesService.GetFollows": [{ name: dev, followedAt: followedAt, seen: [] }]
@@ -156,10 +160,69 @@ Item {
             shot(root, "follow-overview.png")
         }
 
+        // Automatic rollback (docs/port/USER-GUIDE.md, Snapshots and automatic rollback): saving the mods first, checking the interface,
+        // undoing the changes when it crashes, the result, Apply blocked meanwhile; and the other ending, the interface staying up.
+        function test_rollback() {
+            fake.install()
+            fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
+                "Backend.Snapshots": demoSnapshots(),
+                "Backend.SafetySettings": { autoRollback: true, usedMB: 9, limitMB: 537, neededMB: 179, mods: 34, freeMB: 45000 },
+                "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
+                "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
+                "PackagesService.SimulateInstall": { packages: ["bettertoc-collapse"], requested: ["bettertoc-collapse"] },
+                "Backend.ApplyPlan": "plan-1"
+            })
+            var root = createTemporaryObject(mainComponent, stage)
+            fake.sayHello(0)
+            var mods = findChild(root, "mods-view")
+            tryVerify(function() { return mods.app.packages.length > 0 }, 3000)
+            var app = mods.app
+            mods.mode = "all"
+            app.toggleInstall("bettertoc-collapse")
+            wait(700)
+            app.apply()
+            wait(200)
+            root.overlay = "applying"
+            fake.emitEvent("snapshot:progress", { job: "plan-1", step: "Saving koreader 2026.07.1-r2" })
+            shot(root, "rollback-1-saving.png")
+            fake.emitEvent("plan:phase", { planId: "plan-1", phase: "install", operationId: "plan-1-install", names: ["bettertoc-collapse"] })
+            fake.emitEvent("op:progress", { id: "plan-1-install", progress: { component: "bettertoc-collapse", status: "completed", message: "Installed bettertoc-collapse" } })
+            var request = { device: "rmpp", remove: [], upgrade: [], install: ["bettertoc-collapse"] }
+            var done = { planId: "plan-1", outcome: "succeeded", done: ["install"], request: request, startedAt: "2026-12-02T10:12:00Z", finishedAt: "2026-12-02T10:13:10Z",
+                safety: { snapshot: "b", health: "checking" } }
+            fake.emitEvent("plan:done", done)
+            wait(300)
+            shot(root, "rollback-2-checking.png")
+            // Something else staged meanwhile cannot be applied until the check has finished.
+            root.overlay = ""
+            app.toggleInstall("bettertoc")
+            wait(700)
+            shot(root, "rollback-3-apply-blocked.png")
+            app.toggleInstall("bettertoc")
+            root.overlay = "applying"
+            fake.emitEvent("plan:safety", Object.assign({}, done, { safety: { snapshot: "b", health: "rolling-back", message: "The interface crashed 2 times after the changes." } }))
+            fake.emitEvent("snapshot:progress", { job: "plan-1", step: "Removing 1 mod the snapshot did not have" })
+            wait(300)
+            shot(root, "rollback-4-undoing.png")
+            fake.emitEvent("plan:safety", Object.assign({}, done, { safety: { snapshot: "b", health: "rolled-back",
+                message: "The interface crashed 2 times after the changes. veManager put back your mods as they were before (snapshot of 11:12)." } }))
+            wait(300)
+            shot(root, "rollback-5-undone-details.png")
+            root.overlay = ""
+            wait(300)
+            shot(root, "rollback-6-undone.png")
+            // The other ending: the interface stayed up, and this set became the known good one.
+            fake.emitEvent("plan:safety", Object.assign({}, done, { safety: { snapshot: "b", health: "healthy" } }))
+            root.overlay = "applying"
+            wait(300)
+            shot(root, "rollback-7-healthy.png")
+        }
+
         function test_screens() {
             fake.install()
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
                 "Backend.Snapshots": demoSnapshots(),
+                "Backend.SafetySettings": { autoRollback: true, usedMB: 9, limitMB: 537, neededMB: 179, mods: 34, freeMB: 45000 },
                 "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
                 "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
                 "DeviceService.GetUpdateServiceStatus": { enabled: true, running: true },

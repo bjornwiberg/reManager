@@ -134,7 +134,8 @@ Item {
                 model: [
                     { label: "Model", value: view.app.deviceInfo.model || ("reMarkable " + view.app.deviceName) },
                     { label: "Interface", value: !view.app.xochitl.running ? "Not running" : view.app.xochitl.xoviActive ? "Running, with xovi" : "Running, without mods" },
-                    { label: "Time zone", value: view.app.timezone.deviceTimezone || "UTC" }
+                    { label: "Time zone", value: view.app.timezone.deviceTimezone || "UTC" },
+                    { label: "veManager", value: view.app.appVersion || "unknown" }
                 ]
                 delegate: Item {
                     objectName: "fact-" + modelData.label
@@ -183,6 +184,13 @@ Item {
                 actionText: view.app.autoRollback ? "Turn off" : "Turn on"
                 actionName: "auto-rollback"
                 onActed: view.app.setAutoRollback(!view.app.autoRollback)
+            }
+            StatusRow {
+                objectName: "storage-row"
+                visible: view.app.storageText() !== ""
+                title: "Snapshot storage"
+                detail: view.app.storageText()
+                note: view.app.storageNote()
             }
             StatusRow {
                 objectName: "snapshots-row"
