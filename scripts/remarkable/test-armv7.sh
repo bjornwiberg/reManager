@@ -11,7 +11,7 @@ for p in localssh appload detach; do
 done
 scripts/remarkable/build-backend.sh "$work/entry" arm >/dev/null
 GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -o "$work/appload-mock" ./internal/appload/cmd/appload-mock
-docker run --rm --platform linux/arm/v7 --name "remanager-armv7-$$" -v "$work:/t:ro" -e HOME=/root -e REMANAGER_RUNTIME_DIR=/tmp/rm arm32v7/alpine:3 sh -ec '
+docker run --rm --platform linux/arm/v7 --name "vemanager-armv7-$$" -v "$work:/t:ro" -e HOME=/root -e VEMANAGER_RUNTIME_DIR=/tmp/rm arm32v7/alpine:3 sh -ec '
 	echo "arch: $(uname -m)"
 	apk add -q procps >/dev/null 2>&1
 	cd /tmp

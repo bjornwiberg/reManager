@@ -19,7 +19,7 @@ AppLoad (in xochitl) ──SEQPACKET──▶ entry <socket>   relay, in xochitl
 - **One bridge, many relays.** Events go to every attached relay, and a result goes only to the relay whose call it answers. `/run` is a tmpfs: it survives xochitl and is empty after a reboot, as the daemon is.
 - **When the daemon exits:**
   - on AppLoad's terminate with no operation running (the frontend's Close; per the handover, `unloading()` calls `terminate()` only when no operation runs);
-  - after 15 minutes with no relay and no operation (`REMANAGER_IDLE_EXIT` overrides it, for tests);
+  - after 15 minutes with no relay and no operation (`VEMANAGER_IDLE_EXIT` overrides it, for tests);
   - on SIGTERM.
 
   A terminate while an operation runs is logged and ignored ("Close, keep installing").

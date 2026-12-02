@@ -76,11 +76,11 @@ QtObject {
         impliedRemovals: removalResolution ? removalResolution.implied : []
     })
     readonly property int planCount: Plan.count(plan)
-    // reManager does not remove itself: that is done over SSH (vellum del remanager-appload). Its own removal is not offered, and
+    // veManager does not remove itself: that is done over SSH (vellum del vemanager). Its own removal is not offered, and
     // changes that would take it out with something it needs (appload, xovi…) cannot be applied.
-    readonly property string selfName: "remanager-appload"
+    readonly property string selfName: "vemanager"
     readonly property bool removesSelf: plan.remove.indexOf(selfName) >= 0 || resolution.impliedRemovals.indexOf(selfName) >= 0
-    readonly property string planDetail: removesSelf ? "These changes would remove reManager itself; remove it over SSH instead" : Plan.detail(plan, resolution)
+    readonly property string planDetail: removesSelf ? "These changes would remove veManager itself; remove it over SSH instead" : Plan.detail(plan, resolution)
     readonly property bool canApply: planCount > 0 && !applying && !solving && !resolution.conflict && resolution.questions.length === 0 && !removesSelf
     readonly property int upgradeCount: Object.keys(upgrades || {}).length
     readonly property int installedCount: Object.keys(installed || {}).length

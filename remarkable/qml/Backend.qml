@@ -6,7 +6,7 @@ import net.asivery.AppLoad 1.0
 Item {
     id: backend
 
-    property string applicationID: "remanager"
+    property string applicationID: "vemanager"
     // Set by backend:hello, which the backend sends when this frontend attaches.
     property bool ready: false
     property string version: ""

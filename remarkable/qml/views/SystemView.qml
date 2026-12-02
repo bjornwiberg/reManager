@@ -65,7 +65,7 @@ Item {
                 anchors.margins: Theme.px(20)
                 spacing: Theme.px(10)
                 Label { text: "Needs attention: automatic OS updates are on"; size: 20; bold: true; width: parent.width }
-                Label { objectName: "attention-updates-text"; text: "An OS update turns mods off, reManager included. They stay off until you run vellum reenable over SSH, or use Reenable in reManager on a computer or phone. Turn automatic updates off below to choose when it happens."; size: 17; color: Theme.body; width: parent.width }
+                Label { objectName: "attention-updates-text"; text: "An OS update turns mods off, veManager included. They stay off until you run vellum reenable over SSH, or use Reenable in reManager on a computer or phone. Turn automatic updates off below to choose when it happens."; size: 17; color: Theme.body; width: parent.width }
             }
         }
 

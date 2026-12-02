@@ -21,9 +21,9 @@ if grep -rnE '\.(flat|flatMap|at|findLast|findLastIndex|toSorted|toReversed|repl
 fi
 # The files tst_load compiles.
 (cd remarkable && find qml -name '*.qml' -not -path 'qml/lib/*' | sort | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))') > remarkable/tests/qml-files.json
-image=remanager-qml-test
+image=vemanager-qml-test
 docker build -q -t "$image" remarkable/tools >/dev/null
-docker run --rm --name "remanager-qml-test-$$" -v "$PWD/remarkable:/remarkable" -w /remarkable \
+docker run --rm --name "vemanager-qml-test-$$" -v "$PWD/remarkable:/remarkable" -w /remarkable \
 	-e QML_XHR_ALLOW_FILE_READ=1 -e QML_XHR_ALLOW_FILE_WRITE=1 "$image" sh -c '
 		mkdir -p /tmp/qr
 		qmltestrunner -input tests -import tests/mocks -import qml "$@" 2>&1 | tee /tmp/run.log; status=$?

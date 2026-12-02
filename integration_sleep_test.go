@@ -161,7 +161,7 @@ func TestPortSleepAndNetworkLoss(t *testing.T) {
 		t.Skipf("the fake tablet cannot reach this test's proxy through host.docker.internal (Docker Desktop provides it): %s", out)
 	}
 	const stallLimit = 45 * time.Second
-	f := startBackendWith(t, tablet, fmt.Sprintf("export HTTPS_PROXY=http://host.docker.internal:%d REMANAGER_STALL_LIMIT=%v; exec /fake/appload-mock /fake/entry", proxy.port(), stallLimit))
+	f := startBackendWith(t, tablet, fmt.Sprintf("export HTTPS_PROXY=http://host.docker.internal:%d VEMANAGER_STALL_LIMIT=%v; exec /fake/appload-mock /fake/entry", proxy.port(), stallLimit))
 	f.send(-2, "1")
 	f.event(30*time.Second, portEventHello, nil)
 	f.event(time.Minute, "vellum:ready", nil)
@@ -169,7 +169,7 @@ func TestPortSleepAndNetworkLoss(t *testing.T) {
 	f.send(-3, "0")
 	t.Cleanup(func() {
 		if t.Failed() {
-			t.Logf("daemon log:\n%s", tablet.run("tail -60 /run/remanager/backend.log"))
+			t.Logf("daemon log:\n%s", tablet.run("tail -60 /run/vemanager/backend.log"))
 		}
 	})
 

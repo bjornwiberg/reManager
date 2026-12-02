@@ -17,10 +17,9 @@ import (
 )
 
 const (
-	PackagesMetadataURL  = "https://packages.vellum.delivery/packages-metadata.json"
-	RemanagerMetadataURL = "https://remanager.io/remanager-metadata.json"
-	PackagesStatsURL     = "https://packages.vellum.delivery/stats/stats-overview.json"
-	MetadataTimeout      = 10 * time.Second
+	PackagesMetadataURL = "https://packages.vellum.delivery/packages-metadata.json"
+	PackagesStatsURL    = "https://packages.vellum.delivery/stats/stats-overview.json"
+	MetadataTimeout     = 10 * time.Second
 )
 
 //go:embed fallback_remanager.json

@@ -80,7 +80,7 @@ QtObject {
                 return
             if (eink.ghostBuster) {
                 try {
-                    eink.ghostBuster.forceClearNow("remanager")
+                    eink.ghostBuster.forceClearNow("vemanager")
                 } catch (e) {
                     if (!eink.reported) console.log("eink: forceClearNow failed: " + e)
                     eink.reported = true

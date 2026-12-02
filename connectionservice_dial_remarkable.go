@@ -10,7 +10,7 @@ import (
 	"reManager/internal/localssh"
 )
 
-// On the reMarkable itself, reManager connects to an in-process SSH server that runs commands locally, so the services run unchanged.
+// On the reMarkable itself, veManager connects to an in-process SSH server that runs commands locally, so the services run unchanged.
 // The address and password are ignored: whatever the caller connects to is this tablet.
 var localTablet = &localssh.Server{}
 

@@ -22,7 +22,7 @@ import (
 // AppLoad needs remarkable-os >= 3.28 and < 3.30, so the fake tablet runs a 3.29 OS for these tests.
 const installTestOS = "3.29.0.68"
 
-const appDir = "/home/root/xovi/exthome/appload/remanager"
+const appDir = "/home/root/xovi/exthome/appload/vemanager"
 
 var portPackage struct {
 	once sync.Once
@@ -36,7 +36,7 @@ func buildPortPackage(t *testing.T) string {
 		t.Skip("the package is for aarch64 and the fake tablet runs the host's architecture")
 	}
 	portPackage.once.Do(func() {
-		dir, err := os.MkdirTemp("", "remanager-port-package")
+		dir, err := os.MkdirTemp("", "vemanager-port-package")
 		if err != nil {
 			portPackage.err = err
 			return
@@ -47,7 +47,7 @@ func buildPortPackage(t *testing.T) string {
 				return
 			}
 		}
-		matches, _ := filepath.Glob(filepath.Join(dir, "remanager-appload-*-aarch64.apk"))
+		matches, _ := filepath.Glob(filepath.Join(dir, "vemanager-*-aarch64.apk"))
 		if len(matches) != 1 {
 			portPackage.err = fmt.Errorf("want one apk in %s, got %v", dir, matches)
 			return
@@ -75,7 +75,7 @@ func copyToTablet(t *testing.T, tablet *fakeTablet, src, name string) string {
 // sideload installs the package as INSTALL.md says to until it is in the index.
 func sideload(t *testing.T, tablet *fakeTablet) {
 	t.Helper()
-	apk := copyToTablet(t, tablet, buildPortPackage(t), "remanager-appload.apk")
+	apk := copyToTablet(t, tablet, buildPortPackage(t), "vemanager.apk")
 	if os.Getenv("REMANAGER_DEBUG_SIDELOAD") != "" {
 		t.Logf("diagnostics:\n%s", tablet.run("cat /home/root/.vellum/state/osver; echo; /home/root/.vellum/bin/vellum list appload 2>&1 | tail -5; /home/root/.vellum/bin/vellum list -I 2>&1 | head; /home/root/.vellum/bin/vellum add --simulate appload 2>&1 | tail -8; /home/root/.vellum/bin/vellum add --allow-untrusted --simulate "+apk+" 2>&1 | tail -12"))
 	}
@@ -90,11 +90,11 @@ func requireWorkingApp(t *testing.T, tablet *fakeTablet) {
 	}
 	tablet.run("test -x " + appDir + "/backend/entry")
 	var manifest map[string]any
-	if err := json.Unmarshal([]byte(tablet.run("cat "+appDir+"/manifest.json")), &manifest); err != nil || manifest["loadsBackend"] != true || manifest["id"] != "remanager" {
+	if err := json.Unmarshal([]byte(tablet.run("cat "+appDir+"/manifest.json")), &manifest); err != nil || manifest["loadsBackend"] != true || manifest["id"] != "vemanager" {
 		t.Fatalf("manifest %v %v", manifest, err)
 	}
 	installed := tablet.run("/home/root/.vellum/bin/vellum list -I")
-	for _, pkg := range []string{"remanager-appload", "appload", "qt-resource-rebuilder", "xovi"} {
+	for _, pkg := range []string{"vemanager", "appload", "qt-resource-rebuilder", "xovi"} {
 		if !strings.Contains(installed, pkg) {
 			t.Errorf("%s is not installed:\n%s", pkg, installed)
 		}
@@ -105,7 +105,7 @@ func requireWorkingApp(t *testing.T, tablet *fakeTablet) {
 	f.send(-2, "1")
 	f.event(30*time.Second, portEventHello, nil)
 	f.event(time.Minute, "vellum:ready", nil)
-	if got := f.call(30*time.Second, "PackagesService.GetInstalledPackagesWithVersions"); !strings.Contains(string(got), `"remanager-appload"`) {
+	if got := f.call(30*time.Second, "PackagesService.GetInstalledPackagesWithVersions"); !strings.Contains(string(got), `"vemanager"`) {
 		t.Errorf("the installed backend does not see itself installed: %s", got)
 	}
 	f.stdin.Close()
@@ -151,7 +151,7 @@ func TestPortInstallThroughDesktopReManager(t *testing.T) {
 	if run := runOp(t, app, 5*time.Minute, nil, func(id string) { app.BootstrapVellum(id) }); !run.result.OK {
 		t.Fatalf("bootstrap: %+v; output:\n%s", run.result, run.output)
 	}
-	// Until remanager-appload is in the index, Discover cannot offer it; the sideload stands in for adding it there.
+	// Until vemanager is in the index, Discover cannot offer it; the sideload stands in for adding it there.
 	sideload(t, tablet)
 	requireWorkingApp(t, tablet)
 }

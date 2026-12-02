@@ -13,7 +13,7 @@ mkdir -p "$out"
 pairs="discover:1-discover all:3-all-with-changes details:7-details changes:8-changes applying:9-applying prompt:10-prompt
 system:6-system qr:11-qr move:move-1-all landscape:landscape-rmpp-1-all landscape-system:landscape-rmpp-2-system
 installed:4-installed upgrades:5-upgrades follow:follow-overview incompatible:incompatible own-details:local-details"
-docker run --rm -v "$raw:/raw:ro" -v "$PWD/$out:/out" remanager-qml-test sh -ec '
+docker run --rm -v "$raw:/raw:ro" -v "$PWD/$out:/out" vemanager-qml-test sh -ec '
 	for pair in '"$(echo $pairs)"'; do
 		name=${pair%%:*} file=${pair#*:}
 		magick "/raw/$file.png" -resize 50% -colorspace Gray -depth 8 -define png:compression-level=9 "/out/$name.png" 2>/dev/null ||

@@ -1,0 +1,10 @@
+{
+    "id": "vemanager",
+    "name": "veManager",
+    "entry": "/qml/Main.qml",
+    "loadsBackend": true,
+    "canHaveMultipleFrontends": false,
+    "supportsScaling": true,
+    "disablesWindowedMode": true,
+    "aspectRatio": "auto"
+}

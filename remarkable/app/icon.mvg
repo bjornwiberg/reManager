@@ -1,0 +1,15 @@
+# veManager's icon: a package (Vellum's unit) with a V on its front, black on white for e-ink. ImageMagick draw commands, rendered to
+# icon.png by scripts/remarkable/package.sh (magick -size 256x256 xc:white -draw @icon.mvg).
+stroke-linejoin round
+stroke-linecap round
+stroke-width 14
+stroke black
+fill white
+polygon 128,28 224,76 128,124 32,76
+fill black
+polygon 32,76 128,124 128,232 32,184
+polygon 224,76 128,124 128,232 224,184
+fill none
+stroke white
+stroke-width 18
+polyline 66,138 128,192 190,138

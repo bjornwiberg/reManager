@@ -31,7 +31,7 @@ var portBinaries struct {
 func buildPortBinaries(t *testing.T) string {
 	t.Helper()
 	portBinaries.once.Do(func() {
-		dir, err := os.MkdirTemp("", "remanager-port-binaries")
+		dir, err := os.MkdirTemp("", "vemanager-port-binaries")
 		if err != nil {
 			portBinaries.err = err
 			return
@@ -378,7 +378,7 @@ func TestPortBackendSurvivesXochitlRestart(t *testing.T) {
 	// An operation that itself restarts xochitl: the session dies before op:done can reach it.
 	t.Cleanup(func() {
 		if t.Failed() {
-			t.Logf("tablet state:\n%s", tablet.run("ps -o pid,ppid,pgid,args; echo cgroup: $(cat /sys/fs/cgroup/xochitl.service/cgroup.procs); tail -20 /var/log/fake-systemd.log; tail -20 /run/remanager/backend.log"))
+			t.Logf("tablet state:\n%s", tablet.run("ps -o pid,ppid,pgid,args; echo cgroup: $(cat /sys/fs/cgroup/xochitl.service/cgroup.procs); tail -20 /var/log/fake-systemd.log; tail -20 /run/vemanager/backend.log"))
 		}
 	})
 	f.call(10*time.Second, "ConfigService.RestartXochitl", "op-restart")
@@ -474,7 +474,7 @@ func TestPortBackendSurvivesXochitlRestart(t *testing.T) {
 func TestPortBackendStaysForARunningOperation(t *testing.T) {
 	requireDocker(t)
 	tablet := startFakeTablet(t, fakeTabletOptions{stepSeconds: 2})
-	f := startBackendWith(t, tablet, "export REMANAGER_IDLE_EXIT=3s; exec /fake/appload-mock /fake/entry")
+	f := startBackendWith(t, tablet, "export VEMANAGER_IDLE_EXIT=3s; exec /fake/appload-mock /fake/entry")
 	f.send(-2, "1")
 	f.event(30*time.Second, portEventHello, nil)
 	f.event(time.Minute, "vellum:ready", nil)
@@ -517,7 +517,7 @@ func TestPortBackendAppliesAPlanUnattended(t *testing.T) {
 
 	// Nobody opens the app while the plan runs: an attached frontend would be the one to answer its prompts.
 	waitUntil(t, 4*time.Minute, "the plan finishing with nobody watching", func() bool {
-		return strings.Contains(tablet.run("cat /run/remanager/backend.log"), "plan "+planID+" ")
+		return strings.Contains(tablet.run("cat /run/vemanager/backend.log"), "plan "+planID+" ")
 	})
 
 	f2 := startBackendInXochitl(t, tablet)
@@ -526,7 +526,7 @@ func TestPortBackendAppliesAPlanUnattended(t *testing.T) {
 	t.Cleanup(func() {
 		if t.Failed() {
 			t.Logf("status: %s", f2.call(10*time.Second, "Backend.Status"))
-			t.Logf("daemon log:\n%s", tablet.run("tail -40 /run/remanager/backend.log"))
+			t.Logf("daemon log:\n%s", tablet.run("tail -40 /run/vemanager/backend.log"))
 		}
 	})
 	var last struct {

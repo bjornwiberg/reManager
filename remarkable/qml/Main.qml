@@ -3,7 +3,7 @@ import "components"
 import "views"
 import "lib/timezones.mjs" as Timezones
 
-// reManager on the tablet. AppLoad loads this file (manifest.json "entry"); the backend (backend/entry) does the work. Root contract
+// veManager on the tablet. AppLoad loads this file (manifest.json "entry"); the backend (backend/entry) does the work. Root contract
 // (AppLoad README): signal close, function unloading().
 Rectangle {
     id: root
@@ -64,7 +64,7 @@ Rectangle {
         Column {
             id: title
             spacing: Theme.px(2)
-            Label { text: "reManager"; size: 36; bold: true }
+            Label { text: "veManager"; size: 36; bold: true }
             Label { objectName: "device-name"; text: app.deviceName; size: 17; muted: true }
         }
         Button {
@@ -233,7 +233,7 @@ Rectangle {
         id: closeDialog
         objectName: "close-dialog"
         title: "Changes are being applied"
-        message: "You can close reManager and the changes carry on. The interface restarts once they finish, and the result is shown when you open reManager again."
+        message: "You can close veManager and the changes carry on. The interface restarts once they finish, and the result is shown when you open veManager again."
         buttons: [
             Button { objectName: "close-keep-going"; text: "Close, keep installing"; primary: true; onClicked: { closeDialog.shown = false; root.close() } },
             Button { objectName: "close-stay"; text: "Stay"; onClicked: closeDialog.shown = false }

@@ -32,30 +32,55 @@ import (
 	"reManager/internal/storage"
 )
 
-// localTabletHost names the tablet in reManager's connection state and logs; the address itself is ignored by dialTablet.
+// localTabletHost names the tablet in the connection state and logs; the address itself is ignored by dialTablet.
 const localTabletHost = "localhost"
 
 // runtimeDir holds the daemon's socket, lock and log. /run is a tmpfs: it outlives xochitl and is empty after a reboot, as the daemon is.
 func runtimeDir() string {
-	if dir := os.Getenv("REMANAGER_RUNTIME_DIR"); dir != "" {
+	if dir := os.Getenv("VEMANAGER_RUNTIME_DIR"); dir != "" {
 		return dir
 	}
-	return "/run/remanager"
+	return "/run/vemanager"
+}
+
+// configDir is veManager's own settings directory, ~/.config/veManager (or under XDG_CONFIG_HOME). Version 1.0.0, still named reManager,
+// used ~/.config/reManager; that directory is moved over once, so follows, favourites and the last result are kept.
+func configDir() (string, error) {
+	base := os.Getenv("XDG_CONFIG_HOME")
+	if base == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		base = filepath.Join(home, ".config")
+	}
+	dir := filepath.Join(base, "veManager")
+	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+		if fi, err := os.Stat(filepath.Join(base, "reManager")); err == nil && fi.IsDir() {
+			if err := os.Rename(filepath.Join(base, "reManager"), dir); err != nil {
+				log.Printf("keeping a new settings directory: moving %s failed: %v", filepath.Join(base, "reManager"), err)
+			}
+		}
+	}
+	return dir, nil
 }
 
 func daemonSocket() string { return filepath.Join(runtimeDir(), "backend.sock") }
 
 // idleExit is how long the daemon stays with no frontend and no operation before it exits.
 func idleExit() time.Duration {
-	if d, err := time.ParseDuration(os.Getenv("REMANAGER_IDLE_EXIT")); err == nil && d > 0 {
+	if d, err := time.ParseDuration(os.Getenv("VEMANAGER_IDLE_EXIT")); err == nil && d > 0 {
 		return d
 	}
 	return 15 * time.Minute
 }
 
 func main() {
-	log.SetPrefix(fmt.Sprintf("remanager[%d]: ", os.Getpid()))
-	httputil.Init(version)
+	log.SetPrefix(fmt.Sprintf("vemanager[%d]: ", os.Getpid()))
+	httputil.InitProduct("veManager", version)
+	if dir, err := configDir(); err == nil {
+		storage.SetConfigDir(dir)
+	}
 	var err error
 	switch {
 	case len(os.Args) == 2 && os.Args[1] == "--daemon":
@@ -182,7 +207,7 @@ func runDaemon() error {
 		stateDir = dir
 	}
 	bridge := newAppLoadBridge(ctx, stateDir)
-	app := application.New(application.Options{Name: "reManager", Transport: bridge})
+	app := application.New(application.Options{Name: "veManager", Transport: bridge})
 	c := &core{wails: app}
 	s := newServices(c)
 	if err := s.connection.ServiceStartup(ctx, application.ServiceOptions{}); err != nil {

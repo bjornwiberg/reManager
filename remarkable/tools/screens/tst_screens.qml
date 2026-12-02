@@ -78,15 +78,15 @@ Item {
             fake.loadFixture(Qt.resolvedUrl("../../tests/fixtures/demo.json"), {
                 "ConnectionService.GetCurrentConnection": { deviceType: "rmpp", deviceId: "demo" },
                 "DeviceService.GetDeviceInfo": deviceInfo("rmpp"),
-                "PackagesService.GetInstalledPackagesWithVersions": { "remanager-appload": "0.1.0-r12", "appload": "0.6.0-r2" },
-                "Backend.LocalPackageInfo": { name: "remanager-appload", version: "0.1.0-r12", description: "Browse, install, remove and upgrade mods on the tablet itself, without a computer",
+                "PackagesService.GetInstalledPackagesWithVersions": { "vemanager": "0.1.0-r12", "appload": "0.6.0-r2" },
+                "Backend.LocalPackageInfo": { name: "vemanager", version: "0.1.0-r12", description: "Browse, install, remove and upgrade mods on the tablet itself, without a computer",
                     webpage: "https://github.com/bjornwiberg/reManager", license: "GPL-3.0", size: "16 MiB", depends: ["appload"] },
                 "PackagesService.GetPackageReleases": []
             })
             var root = createTemporaryObject(mainComponent, stage)
             fake.sayHello(0)
-            tryVerify(function() { return findChild(root, "mods-view").app.installed["remanager-appload"] !== undefined }, 3000)
-            root.detailName = "remanager-appload"
+            tryVerify(function() { return findChild(root, "mods-view").app.installed["vemanager"] !== undefined }, 3000)
+            root.detailName = "vemanager"
             wait(600)
             shot(root, "local-details.png")
         }

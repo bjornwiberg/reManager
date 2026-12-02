@@ -296,11 +296,11 @@ TestCase {
         app(root).runOperation("Turning off automatic updates", "PackagesService.RunSystemTask", ["disable-updates", "rmppure"])
         tryVerify(function() { return fake.callsTo("PackagesService.RunSystemTask").length === 1 })
         var id = fake.callsTo("PackagesService.RunSystemTask")[0].args[0]
-        fake.emitEvent("op:stalled", { id: id, message: "Nothing happened for a long time, so reManager stopped waiting." })
+        fake.emitEvent("op:stalled", { id: id, message: "Nothing happened for a long time, so veManager stopped waiting." })
         fake.emitEvent("op:done", { id: id, ok: false, canceled: true, error: "canceled" })
         var dialog = findChild(root, "operation-dialog")
         tryCompare(findChild(dialog, "dialog-title"), "text", "Failed")
-        compare(findChild(dialog, "dialog-message").text, "Nothing happened for a long time, so reManager stopped waiting.")
+        compare(findChild(dialog, "dialog-message").text, "Nothing happened for a long time, so veManager stopped waiting.")
     }
 
     // The lists scroll. A scroll never clears the whole screen (on the tablet it only asks for xochitl's background ghost removal); a
@@ -503,15 +503,15 @@ TestCase {
 
     // An installed mod the catalog does not list (sideloaded, as this app) is described from what Vellum has installed.
     function test_detailsOfAModNotInTheCatalog() {
-        var installed = { "remanager-appload": "0.1.0-r11" }
+        var installed = { "vemanager": "0.1.0-r11" }
         var root = start({
             "PackagesService.GetInstalledPackagesWithVersions": installed,
-            "Backend.LocalPackageInfo": { name: "remanager-appload", version: "0.1.0-r11", description: "Browse, install, remove and upgrade mods on the tablet itself, without a computer",
+            "Backend.LocalPackageInfo": { name: "vemanager", version: "0.1.0-r11", description: "Browse, install, remove and upgrade mods on the tablet itself, without a computer",
                 webpage: "https://github.com/bjornwiberg/reManager", license: "GPL-3.0", size: "16 MiB", depends: ["appload"] },
             "PackagesService.GetPackageReleases": []
         })
-        tryVerify(function() { return app(root).installed["remanager-appload"] !== undefined }, 3000)
-        root.detailName = "remanager-appload"
+        tryVerify(function() { return app(root).installed["vemanager"] !== undefined }, 3000)
+        root.detailName = "vemanager"
         var details = findChild(root, "details-view")
         tryVerify(function() { return fake.callsTo("Backend.LocalPackageInfo").length === 1 }, 2000)
         tryVerify(function() { return details.localInfo !== null }, 2000)
@@ -577,35 +577,35 @@ TestCase {
         verify(!findChild(root, "review-apply").enabled)
     }
 
-    // reManager does not remove itself: no remove action on its card or in its details (removal is over SSH), and changes that would
+    // veManager does not remove itself: no remove action on its card or in its details (removal is over SSH), and changes that would
     // take it out with something it needs cannot be applied.
-    function test_reManagerDoesNotRemoveItself() {
-        var installed = { "remanager-appload": "1.0.0-r0", "appload": "0.6.0-r2", "xovi": "0.2.4" }
+    function test_veManagerDoesNotRemoveItself() {
+        var installed = { "vemanager": "1.0.0-r0", "appload": "0.6.0-r2", "xovi": "0.2.4" }
         var root = start({
             "PackagesService.GetInstalledPackagesWithVersions": installed,
-            "Backend.LocalPackageInfo": { name: "remanager-appload", version: "1.0.0-r0", description: "", webpage: "", license: "GPL-3.0", size: "16 MiB", depends: ["appload"] },
-            "PackagesService.SimulateUninstall": { packages: ["appload", "remanager-appload"] },
+            "Backend.LocalPackageInfo": { name: "vemanager", version: "1.0.0-r0", description: "", webpage: "", license: "GPL-3.0", size: "16 MiB", depends: ["appload"] },
+            "PackagesService.SimulateUninstall": { packages: ["appload", "vemanager"] },
             "PackagesService.GetPackageReleases": []
         })
         var state = app(root)
-        tryVerify(function() { return state.installed["remanager-appload"] !== undefined }, 3000)
-        compare(state.actionFor("remanager-appload"), "self")
+        tryVerify(function() { return state.installed["vemanager"] !== undefined }, 3000)
+        compare(state.actionFor("vemanager"), "self")
         findChild(root, "mods-view").viewMode = "list"
         click(root, "tab-installed")
-        tryVerify(function() { var b = within(root, "installed-list", "self-remanager-appload"); return b !== null && b.visible }, 3000, "its card says This app")
-        compare(within(root, "installed-list", "action-remanager-appload").visible, false, "no trash icon")
-        root.detailName = "remanager-appload"
+        tryVerify(function() { var b = within(root, "installed-list", "self-vemanager"); return b !== null && b.visible }, 3000, "its card says This app")
+        compare(within(root, "installed-list", "action-vemanager").visible, false, "no trash icon")
+        root.detailName = "vemanager"
         wait(300)
         var details = findChild(root, "details-view")
         verify(!findChild(details, "details-action").visible, "no Remove in its details")
-        verify(findChild(details, "details-self").text.indexOf("vellum del remanager-appload") >= 0)
+        verify(findChild(details, "details-self").text.indexOf("vellum del vemanager") >= 0)
         root.detailName = ""
-        // Removing appload would take reManager with it: not applied.
+        // Removing appload would take veManager with it: not applied.
         state.toggleRemoval("appload")
-        tryVerify(function() { return state.resolution.impliedRemovals.indexOf("remanager-appload") >= 0 }, 3000)
+        tryVerify(function() { return state.resolution.impliedRemovals.indexOf("vemanager") >= 0 }, 3000)
         verify(state.removesSelf)
         verify(!state.canApply, "Apply is off")
-        verify(state.planDetail.indexOf("remove reManager itself") >= 0)
+        verify(state.planDetail.indexOf("remove veManager itself") >= 0)
     }
 
     // A frontend that asks before the backend's own connect has finished gets no device; it asks again once the backend is connected.

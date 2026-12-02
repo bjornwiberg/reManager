@@ -1,6 +1,6 @@
-# reManager on the tablet (AppLoad port)
+# veManager on the tablet (AppLoad port)
 
-reManager running on the reMarkable itself, as an AppLoad app, so mods can be browsed, installed, removed and upgraded without a computer or phone. Version 1.0.0, tested on a reMarkable Paper Pro (OS 3.28, Qt 6.10.3). Work happens on the `port/appload` branch of a fork of `rmitchellscott/reManager`. Nothing has been proposed upstream.
+veManager: a manager for Vellum mods running on the reMarkable itself, as an AppLoad app, so mods can be browsed, installed, removed and upgraded without a computer or phone. It began as a port of reManager to the tablet and was called that up to 1.0.0; from 1.1.0 it is veManager (package `vemanager`), with its own icon and User-Agent, and it no longer fetches reManager's hosted metadata (remanager.io). The milestone notes below (M0–M6) are kept as written, with the old name and paths. Version 1.1.0, tested on a reMarkable Paper Pro (OS 3.28, Qt 6.10.3). Work happens on the `port/appload` branch of a fork of `rmitchellscott/reManager`. Nothing has been proposed upstream.
 
 ## For users
 
@@ -61,7 +61,7 @@ Rendered from the app's QML by Qt with recorded demo data (`scripts/remarkable/d
 | `appload_localinfo_remarkable.go` | `Backend.LocalPackageInfo`: an installed mod the catalog lacks, from `vellum info` |
 | `internal/localssh`, `internal/appload`, `internal/detach` | local SSH server, AppLoad framing, cgroup escape |
 | `remarkable/` | QML frontend, its tests and tools, AppLoad manifest |
-| `packaging/vellum/remanager-appload/VELBUILD` | the Vellum recipe |
+| `packaging/vellum/vemanager/VELBUILD` | the Vellum recipe |
 | `scripts/remarkable/` | build, package, test, screenshots |
 
 ## Changes to shared code
@@ -72,6 +72,8 @@ Kept to the minimum, and none change behaviour on desktop, iOS or Android:
 - `services`, `newServices` and `version` move unchanged to `services.go`.
 - `connectionservice_dial_linux.go` and `connectionservice_dial_other.go` get `&& !remarkable` in their build constraints.
 - `scripts/fake-remarkable/systemctl` runs the fake xochitl in its own cgroup and kills that cgroup on stop, as systemd does. It falls back to the old behaviour without cgroup2.
+- `internal/vellum/metadata.go`: the `RemanagerMetadataURL` constant moves to `metadata_hosted.go` (`!remarkable`, unchanged value); `metadata_hosted_remarkable.go` leaves it empty, so the tablet keeps the embedded fallback and never contacts remanager.io.
+- `internal/httputil/useragent_remarkable.go` (new, `remarkable` only): `InitProduct`, so the tablet's User-Agent is `veManager/<version>`.
 - New test files only otherwise (`integration_portflows_test.go`, `integration_backend_test.go`, `integration_install_test.go`).
 
 ## Running everything
@@ -82,13 +84,13 @@ go test ./... && go test -tags remarkable ./...                 # unit tests, de
 go test -tags integration .                                     # Docker fake tablet; needs network for Vellum's index
 scripts/remarkable/test-qml.sh                                  # QML frontend, headless Qt in Docker
 scripts/remarkable/test-armv7.sh                                # armv7 builds under emulation
-VERSION=1.0.0 scripts/remarkable/package.sh && scripts/remarkable/build-apk.sh  # the app and its apk
+VERSION=1.1.0 scripts/remarkable/package.sh && scripts/remarkable/build-apk.sh  # the app and its apk
 scripts/remarkable/docs-screenshots.sh                          # the screenshots above
 ```
 
 ## Open
 
 - **Still to try on a real tablet:** sleep during a download, keep-awake with the shortest sleep timeout, and AppLoad's rotation ([M5](M5-packaging.md) checklist); then a reMarkable 2 and a Paper Pro Move.
-- **Publishing:** the recipe's maintainer, the `appload-v1.0.0` release with its tarballs, the checksums, and a pull request to the Vellum repository.
+- **Publishing:** 1.0.0 was submitted to Vellum as `remanager-appload`; review asked for a new name, icon and User-Agent (done in 1.1.0, now `vemanager`) and raised the lack of a known-good snapshot, planned as snapshot / rollback / restore for 1.2.0.
 - **Before any PR upstream:** ask the maintainer about AI-written code (handover, risk 4).
 - **Four integration tests fail on this machine** regardless of the port. Three are the live Vellum index having moved past the fake tablet's OS 3.27; one is Docker Desktop on macOS. See [M0](M0-baseline.md).

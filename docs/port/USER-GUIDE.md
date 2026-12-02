@@ -1,6 +1,6 @@
-# reManager on the tablet: user guide
+# veManager: user guide
 
-reManager on the tablet manages your reMarkable's mods on the reMarkable itself: browse the Vellum catalog, read about a mod, stage installs, removals and upgrades, and apply them. It is the same mod manager as reManager on a computer or phone, as an [AppLoad](https://github.com/asivery/rm-appload) app. To install it, see [INSTALL.md](INSTALL.md).
+veManager manages your reMarkable's mods on the reMarkable itself: browse the Vellum catalog, read about a mod, stage installs, removals and upgrades, and apply them. It is an [AppLoad](https://github.com/asivery/rm-appload) app, based on [reManager](https://github.com/rmitchellscott/reManager) (which runs on a computer or phone) but a separate project. To install it, see [INSTALL.md](INSTALL.md).
 
 *The screenshots are rendered from the app with demo data, at half size.*
 
@@ -21,7 +21,7 @@ reManager on the tablet manages your reMarkable's mods on the reMarkable itself:
 
 ## Opening and closing
 
-Open **AppLoad** from the sidebar in My files and tap **reManager**. If it is not listed after an install or upgrade, tap **Reload** at the top right of AppLoad first.
+Open **AppLoad** from the sidebar in My files and tap **veManager**. If it is not listed after an install or upgrade, tap **Reload** at the top right of AppLoad first.
 
 Close it with **Close** at the top right, or swipe down about a centimetre from the middle of the top edge. Changes being applied carry on after you close it; see [Sleep, Wi-Fi and closing the app](#sleep-wi-fi-and-closing-the-app).
 
@@ -56,7 +56,7 @@ Each mod shows its name, category, description, developer, downloads and age, a 
 |---|---|---|
 | **+** | not installed | stages an install |
 | **Installed** | installed (in Discover) | — (remove it from Installed) |
-| **This app** | reManager itself | — (removed over SSH only) |
+| **This app** | veManager itself | — (removed over SSH only) |
 | **✕**, solid inner frame | staged to be installed or upgraded | takes it out of the changes |
 | **✕**, dashed inner frame | staged to be removed | takes it out of the changes |
 | **Conflicts** | conflicts with a mod installed or staged | — (its details say which) |
@@ -79,7 +79,7 @@ Tap a mod to open its details:
 
 <img src="screenshots/own-details.png" width="280" alt="A sideloaded mod's details">
 
-A mod that is installed but **not in the catalog** (sideloaded, as reManager itself until it is in the index, or no longer listed) shows what Vellum has installed: version, licence, installed size, description, project and dependencies. reManager's own page also shows its README.
+A mod that is installed but **not in the catalog** (sideloaded, as veManager itself until it is in the index, or no longer listed) shows what Vellum has installed: version, licence, installed size, description, project and dependencies. veManager's own page also shows its README.
 
 ## Staging and applying changes
 
@@ -88,11 +88,11 @@ A mod that is installed but **not in the catalog** (sideloaded, as reManager its
 Changes are staged first and applied together, as in reManager on a computer.
 
 1. **Stage**: tap **+** (install), the trash icon in Installed (remove), or **Upgrade** in Upgrades. A staged mod shows **✕** and an inner frame, solid for an install or upgrade and dashed for a removal; tap ✕ to take it out again.
-2. reManager works out what Vellum would do: mods added automatically (dependencies), questions to answer (which of several alternatives to install, optional companions), and conflicts. The bar at the bottom says how many changes there are and what they are.
+2. veManager works out what Vellum would do: mods added automatically (dependencies), questions to answer (which of several alternatives to install, optional companions), and conflicts. The bar at the bottom says how many changes there are and what they are.
 3. **Show** opens the list to review: each requested change framed, with ✕ to take it out; what is added automatically; questions; conflicts; **Clear all** and **Apply**. Or tap **Apply** in the bar straight away.
 4. **Applying** shows each mod's progress. Some mods ask a question while installing, such as how to start the interface after rebuilding the hashtable; answer it, or close the app and the default answer is used. **Stop** cancels the current step and skips the rest; what finished stays applied.
 
-The interface restarts once at the end when a mod needs it. Afterwards, reopen reManager: a banner at the top shows the result (**Changes applied**, or what failed). **Retry** applies what is left again.
+The interface restarts once at the end when a mod needs it. Afterwards, reopen veManager: a banner at the top shows the result (**Changes applied**, or what failed). **Retry** applies what is left again.
 
 ## Installed and Upgrades
 
@@ -109,7 +109,7 @@ Both have the cards / list switch.
 
 **Follow** a developer (on their card in Overview or All developers, or on their MODS BY … page) to hear about their new mods: a mod they release after you followed them appears in **From developers you follow** at the top of Overview, and the **Discover** tab shows how many are waiting. Only mods that are new since you followed, not installed, and suit your tablet appear there. Adding or starring one from that row marks it as seen. Tap **Following** to stop.
 
-Follows are kept on the tablet (`/home/root/.config/reManager/follows.json`), apart from reManager on a computer or phone.
+Follows are kept on the tablet (`/home/root/.config/veManager/follows.json`), apart from reManager on a computer or phone.
 
 ## System
 
@@ -131,18 +131,18 @@ Tap **Search mods…** and type: the current tab lists what matches, by relevanc
 
 ## On e-ink
 
-- Lists scroll; a flick stops soon and does not bounce, so the screen redraws as little as it can. After a scroll, a page change or a new screen, reManager asks the tablet to clear leftover traces (ghosting) in the background, as the tablet's own screens do. A 5-finger tap (with the ghostbuster mod) clears the whole screen.
+- Lists scroll; a flick stops soon and does not bounce, so the screen redraws as little as it can. After a scroll, a page change or a new screen, veManager asks the tablet to clear leftover traces (ghosting) in the background, as the tablet's own screens do. A 5-finger tap (with the ghostbuster mod) clears the whole screen.
 - The layout follows the screen: upright or on its side, on every model.
 
 ## Sleep, Wi-Fi and closing the app
 
-- **Closing the app** does not stop changes being applied: they carry on, and the result is shown next time. reManager's background part stops when the app closes with nothing running, or once the changes have finished.
+- **Closing the app** does not stop changes being applied: they carry on, and the result is shown next time. veManager's background part stops when the app closes with nothing running, or once the changes have finished.
 - **The tablet stays awake** while changes are applied. Putting it to sleep with the power button can cut a download off. If that happens, the changes fail with "The network went away during a download…", or "Nothing happened for a long time…" if something waits for good. Check Wi-Fi and tap **Retry**.
 - **After the tablet wakes**, a catalog older than an hour is refreshed by itself. The refresh button beside the search field does it any time.
 
 ## After an OS update
 
-An OS update turns xovi off, and every mod with it, reManager included, until mods are re-enabled. Your files and mods stay; they just do not load. To turn them back on:
+An OS update turns xovi off, and every mod with it, veManager included, until mods are re-enabled. Your files and mods stay; they just do not load. To turn them back on:
 
 - over SSH: `vellum reenable`
 - or **Reenable** in reManager on a computer or phone.
@@ -152,8 +152,8 @@ Keep automatic OS updates off (System › Automatic OS updates › Turn off) to 
 ## Troubleshooting
 
 - **The app is not in AppLoad**: tap **Reload** in AppLoad; if still missing, restart the interface over SSH: `systemctl restart xochitl`.
-- **An update to reManager does not show**: close reManager with **Close**, tap **Reload** in AppLoad, open it again.
+- **An update to veManager does not show**: close veManager with **Close**, tap **Reload** in AppLoad, open it again.
 - **Discover is empty**: check Wi-Fi and tap the refresh button beside the search field.
-- **Something failed**: the result banner and the Applying screen say what. Over SSH, `/run/remanager/backend.log` (until the next reboot) and `/home/root/.config/reManager/logs/` have details.
+- **Something failed**: the result banner and the Applying screen say what. Over SSH, `/run/vemanager/backend.log` (until the next reboot) and `/home/root/.config/veManager/logs/` have details.
 - **The interface does not come back after an install**: over SSH, `systemctl restart xochitl`; if it still fails, remove the last mod you installed with `vellum del <name>`.
-- **Remove reManager**: over SSH, `vellum del remanager-appload`. reManager does not remove itself: its card says **This app**, and changes that would take it out with something it needs (AppLoad, xovi) cannot be applied. AppLoad and your other mods stay.
+- **Remove veManager**: over SSH, `vellum del vemanager`. veManager does not remove itself: its card says **This app**, and changes that would take it out with something it needs (AppLoad, xovi) cannot be applied. AppLoad and your other mods stay.

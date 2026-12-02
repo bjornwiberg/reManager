@@ -51,7 +51,7 @@ Rectangle {
                 readme = Markdown.toBlocks(text || "", url)
                 readmeState = readme.length ? "" : "none"
             }, function() { readmeState = "failed" })
-        } else if (name === "remanager-appload") {
+        } else if (name === "vemanager") {
             // This app's own README is in its resources (package.sh), for while the catalog does not list it.
             readmeState = "loading"
             var xhr = new XMLHttpRequest()
@@ -171,7 +171,7 @@ Rectangle {
                     : view.action === "removing" ? "Don't remove" : "Don't upgrade"
                 icon: view.action === "add" || view.action === "conflicts" || view.action === "incompatible" ? "plus" : view.action === "remove" ? "trash" : "close"
                 enabled: view.action !== "conflicts" && view.action !== "incompatible"
-                // reManager itself: removed over SSH only (its details say so below).
+                // veManager itself: removed over SSH only (its details say so below).
                 visible: view.action !== "self"
                 onClicked: view.app.act(view.name)
             }
@@ -261,7 +261,7 @@ Rectangle {
                 objectName: "details-self"
                 visible: view.action === "self"
                 textFormat: Text.StyledText
-                text: "This is reManager itself, so it is not removed from here. To remove it, run <b>vellum del remanager-appload</b> over SSH."
+                text: "This is veManager itself, so it is not removed from here. To remove it, run <b>vellum del vemanager</b> over SSH."
                 size: 16; width: parent.width
             }
             Label {

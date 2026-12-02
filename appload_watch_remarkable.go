@@ -30,7 +30,7 @@ const eventOperationStalled = "op:stalled"
 // defaultStallLimit is far above the longest silence a working operation has: the hashtable rebuild reports nothing for about a minute.
 const defaultStallLimit = 10 * time.Minute
 
-const stallMessage = "Nothing happened for a long time, so reManager stopped waiting. A download may have been cut off, for example when the tablet went to sleep. Check Wi-Fi and apply the changes again."
+const stallMessage = "Nothing happened for a long time, so veManager stopped waiting. A download may have been cut off, for example when the tablet went to sleep. Check Wi-Fi and apply the changes again."
 
 // networkHint follows a download error, which on its own reads like "failed to download jq: context canceled".
 const networkHint = " The network went away during a download, for example when the tablet went to sleep. Check Wi-Fi and apply the changes again."
@@ -55,9 +55,9 @@ type stalledEvent struct {
 	Message string `json:"message"`
 }
 
-// stallLimit is defaultStallLimit, or REMANAGER_STALL_LIMIT (a Go duration) for tests.
+// stallLimit is defaultStallLimit, or VEMANAGER_STALL_LIMIT (a Go duration) for tests.
 func stallLimit() time.Duration {
-	if d, err := time.ParseDuration(os.Getenv("REMANAGER_STALL_LIMIT")); err == nil && d > 0 {
+	if d, err := time.ParseDuration(os.Getenv("VEMANAGER_STALL_LIMIT")); err == nil && d > 0 {
 		return d
 	}
 	return defaultStallLimit
