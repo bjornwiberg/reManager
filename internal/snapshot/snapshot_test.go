@@ -205,7 +205,7 @@ func TestDiffAndRestore(t *testing.T) {
 
 	f.commands = nil
 	var steps []string
-	notes, err := s.Restore(context.Background(), snap, func(s string) { steps = append(steps, s) })
+	notes, err := s.Restore(context.Background(), snap, true, func(s string) { steps = append(steps, s) })
 	if err != nil || len(notes) != 0 {
 		t.Fatalf("restore: %v %v", err, notes)
 	}
@@ -233,7 +233,7 @@ func TestRestoreKeepsVeManagerWhenTheSnapshotPredatesIt(t *testing.T) {
 	s := f.store()
 	snap, _ := s.Create(context.Background(), "manual", nil)
 	snap.World = []string{"bettertoc", "big", "remarkable-os", "rmpp", "vellum"}
-	s.Restore(context.Background(), snap, nil)
+	s.Restore(context.Background(), snap, true, nil)
 	world, _ := os.ReadFile(filepath.Join(f.root, "home/root/.vellum/etc/apk/world"))
 	if !strings.Contains(string(world), "vemanager\n") {
 		t.Fatalf("world = %q: restoring must not remove veManager", world)
@@ -245,7 +245,7 @@ func TestRestoreRefusesAnotherOS(t *testing.T) {
 	s := f.store()
 	snap, _ := s.Create(context.Background(), "manual", nil)
 	snap.OS = "3.27.0.1-r0"
-	if _, err := s.Restore(context.Background(), snap, nil); !errors.Is(err, ErrOtherOS) {
+	if _, err := s.Restore(context.Background(), snap, true, nil); !errors.Is(err, ErrOtherOS) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -257,7 +257,7 @@ func TestRestoreFallsBackPerPackage(t *testing.T) {
 	f.write("/home/root/.vellum/lib/apk/db/installed", strings.Replace(testDB, "P:big\nV:2.0-r0", "P:big\nV:3.0-r0", 1))
 	// big=2.0-r0 is gone from the server: the batch fails, then big alone, then the newest works.
 	f.failRun = func(cmd string) bool { return strings.Contains(cmd, "'big=2.0-r0'") }
-	notes, err := s.Restore(context.Background(), snap, nil)
+	notes, err := s.Restore(context.Background(), snap, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,5 +316,20 @@ func TestDeleteRemovesTheFilesOnlyItUsed(t *testing.T) {
 	}
 	if err := s.Delete("nope"); err == nil {
 		t.Fatal("deleting a snapshot that does not exist")
+	}
+}
+
+func TestRestoreFromAWorkingInterfaceRestartsItOnce(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	snap, _ := s.Create(context.Background(), "manual", nil)
+	f.write("/home/root/.vellum/lib/apk/db/installed", strings.Replace(testDB, "V:1.5.1-r1", "V:1.5.3-r1", 1))
+	f.commands = nil
+	if _, err := s.Restore(context.Background(), snap, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	all := strings.Join(f.commands, "\n")
+	if strings.Contains(all, "xovi/stock") || strings.Count(all, "xovi/start") != 1 {
+		t.Fatalf("commands:\n%s\nwant no stop first and one start at the end", all)
 	}
 }

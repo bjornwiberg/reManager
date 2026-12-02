@@ -268,7 +268,7 @@ func (s *safety) after(planID string, result *planSafety, baseline int, update f
 	snap, err := s.store().Get(result.Snapshot)
 	var notes []string
 	if err == nil {
-		notes, err = s.store().Restore(ctx, snap, func(step string) {
+		notes, err = s.store().Restore(ctx, snap, true, func(step string) {
 			s.b.DispatchWailsEvent(&application.CustomEvent{Name: eventSnapshotProgress, Data: map[string]string{"job": planID, "step": step}})
 		})
 	}
@@ -419,7 +419,14 @@ func (b *appLoadBridge) callSafety(method string, args []json.RawMessage) (any, 
 			if err != nil {
 				return "", nil, err
 			}
-			notes, err := s.store().Restore(ctx, snap, progress)
+			// The interface restarts at the end, which closes veManager: say so, and give the dialog time to show on e-ink first.
+			progress("veManager closes in a moment while the interface restarts; you may need to unlock the tablet. Open veManager again to see the result")
+			select {
+			case <-ctx.Done():
+				return snap.ID, nil, ctx.Err()
+			case <-time.After(4 * time.Second):
+			}
+			notes, err := s.store().Restore(ctx, snap, false, progress)
 			return snap.ID, notes, err
 		})
 	case "Backend.LastSnapshotJob":

@@ -494,9 +494,11 @@ func (s *Store) Diff(snap *Snapshot) (Diff, error) {
 // ErrOtherOS is returned when a snapshot was taken on another OS version or model, whose packages may not suit this one.
 var ErrOtherOS = errors.New("this snapshot was taken on another OS version or model")
 
-// Restore puts snap's set of packages back. The interface is started without mods first, so a broken mod cannot crash it meanwhile,
-// and with mods again at the end. Notes lists what was not restored exactly.
-func (s *Store) Restore(ctx context.Context, snap *Snapshot, progress func(string)) (notes []string, err error) {
+// Restore puts snap's set of packages back and starts the interface with mods at the end. With stopFirst the interface is started
+// without mods first, so a broken mod cannot crash it meanwhile (a rollback, or a restore over SSH when it does not come up); without,
+// the interface keeps running until that one restart (a restore asked for in veManager, from a working interface). Notes lists what was
+// not restored exactly.
+func (s *Store) Restore(ctx context.Context, snap *Snapshot, stopFirst bool, progress func(string)) (notes []string, err error) {
 	if progress == nil {
 		progress = func(string) {}
 	}
@@ -514,8 +516,10 @@ func (s *Store) Restore(ctx context.Context, snap *Snapshot, progress func(strin
 		return nil, err
 	}
 
-	progress("Starting the interface without mods")
-	s.c.Run(ctx, "systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/stock")
+	if stopFirst {
+		progress("Starting the interface without mods")
+		s.c.Run(ctx, "systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/stock")
+	}
 
 	files := map[string]string{}
 	for _, p := range snap.Packages {
@@ -573,7 +577,7 @@ func (s *Store) Restore(ctx context.Context, snap *Snapshot, progress func(strin
 		notes = append(notes, "Vellum could not finish: "+firstLine(out))
 	}
 
-	progress("Starting the interface with mods")
+	progress("Restarting the interface with mods")
 	s.c.Run(ctx, "systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/start")
 	return notes, nil
 }

@@ -223,6 +223,46 @@ Rectangle {
         ]
     }
 
+    // Snapshots (System › Safety): restoring and deleting ask first; a restore shows its progress and result, also after the interface
+    // restart it causes. Over everything, as the other dialogs.
+    Dialog {
+        objectName: "restore-dialog"
+        shown: !!app.restoreTarget
+        title: app.restoreTarget ? "Restore the snapshot of " + app.snapshotTime(app.restoreTarget) + "?" : ""
+        message: app.restoreDiffText()
+        buttons: [
+            Button {
+                objectName: "restore-confirm"; text: "Restore"; primary: true
+                enabled: !!app.restoreDiff && !app.restoreDiff.failed && ((app.restoreDiff.install || []).length + (app.restoreDiff.remove || []).length) > 0
+                onClicked: { app.restoreSnapshot(app.restoreTarget.id); app.restoreTarget = null }
+            },
+            Button { objectName: "restore-cancel"; text: "Cancel"; onClicked: app.restoreTarget = null }
+        ]
+    }
+    Dialog {
+        objectName: "delete-dialog"
+        shown: !!app.deleteTarget
+        title: app.deleteTarget ? "Delete the snapshot of " + app.snapshotTime(app.deleteTarget) + "?" : ""
+        message: !app.deleteTarget ? "" : (app.deleteTarget.knownGood ? "This is your known good snapshot. " : "")
+            + "Saved package files no other snapshot uses are deleted with it. Your installed mods are not changed."
+        buttons: [
+            Button { objectName: "delete-confirm"; text: "Delete"; primary: true
+                onClicked: { app.deleteSnapshot(app.deleteTarget.id); app.deleteTarget = null } },
+            Button { objectName: "delete-cancel"; text: "Cancel"; onClicked: app.deleteTarget = null }
+        ]
+    }
+    Dialog {
+        objectName: "restore-progress"
+        property var job: app.snapshotJob
+        shown: !!job && job.kind === "restore"
+        title: !job ? "" : !job.done ? "Restoring the snapshot" : job.ok ? "Snapshot restored" : "Restore failed"
+        message: !job ? "" : !job.done ? (job.step || "Starting") + "…"
+            : !job.ok ? job.error
+            : "Your mods are back as they were in the snapshot." + ((job.notes || []).length ? "\n\n" + job.notes.join("\n") : "")
+        buttons: [Button { objectName: "restore-progress-close"; text: "Close"; primary: true; visible: !!app.snapshotJob && app.snapshotJob.done
+            onClicked: app.dismissSnapshotJob() }]
+    }
+
     Dialog {
         id: qrDialog
         objectName: "qr-dialog"

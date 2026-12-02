@@ -95,7 +95,7 @@ func runSnapshotCommand(args []string) error {
 			return nil
 		}
 		printDiff(d)
-		notes, err := store.Restore(ctx, s, progress)
+		notes, err := store.Restore(ctx, s, true, progress)
 		for _, n := range notes {
 			fmt.Println("Note: " + n)
 		}

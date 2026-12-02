@@ -774,6 +774,9 @@ TestCase {
         click(root, "segment-system")
         tryVerify(function() { return findChild(root, "restore-progress").visible })
         verify(findChild(findChild(root, "restore-progress"), "dialog-message").text.indexOf("koreader was installed at its newest version") >= 0)
+        // Over everything: shown on the Mods section too, not only in System.
+        click(root, "segment-mods")
+        verify(findChild(root, "restore-progress").visible)
     }
 
     // Done on the Applying view leaves the result while the interface is checked, so the banner says so.

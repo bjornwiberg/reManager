@@ -128,6 +128,26 @@ QtObject {
         if (!s || !s.limitMB || s.neededMB <= s.limitMB) return ""
         return "<b>Not enough free space to save every mod.</b> Those not saved come from Vellum on a restore, possibly as a newer version. Free up space on the tablet to save them all."
     }
+    // The snapshot System asks to restore or delete; Main shows the dialogs over everything.
+    property var restoreTarget: null
+    property var restoreDiff: null
+    property var deleteTarget: null
+    function askRestore(snap) {
+        restoreTarget = snap
+        restoreDiff = null
+        snapshotDiff(snap.id, function(d) { restoreDiff = d || { install: [], remove: [], failed: true } })
+    }
+    function restoreDiffText() {
+        var d = restoreDiff
+        if (!d) return "Working out what would change…"
+        if (d.failed) return "Could not work out what would change."
+        var lines = []
+        ;(d.install || []).forEach(function(c) { lines.push(c.from ? "• " + c.name + " " + c.from + " → " + c.to : "• install " + c.name + " " + c.to) })
+        ;(d.remove || []).forEach(function(n) { lines.push("• remove " + n) })
+        if (!lines.length) return "The installed mods already match this snapshot."
+        return lines.join("\n") + "\n\nThe interface restarts once at the end, so veManager closes and you may need to unlock the tablet. Open veManager again to see the result."
+    }
+    function snapshotTime(snap) { return snap ? Qt.formatDateTime(new Date(snap.created), "d MMM yyyy, hh:mm") : "" }
     function deleteSnapshot(id) {
         call("Backend.DeleteSnapshot", [id], function() { loadSafety() }, function(err) { showError(err.message || String(err)) })
     }

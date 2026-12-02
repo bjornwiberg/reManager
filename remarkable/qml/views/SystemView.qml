@@ -231,7 +231,7 @@ Item {
                         icon: "trash"; name: "Delete snapshot"
                         anchors.right: restore.left; anchors.rightMargin: Theme.px(10); anchors.verticalCenter: parent.verticalCenter
                         enabled: !view.app.safetyBusy && !view.app.applying && !view.app.checkingInterface
-                        onClicked: view.deleteTarget = modelData
+                        onClicked: view.app.deleteTarget = modelData
                     }
                     Button {
                         id: restore
@@ -239,70 +239,11 @@ Item {
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         text: "Restore…"; minHeight: 50; textSize: 16
                         enabled: !modelData.otherOS && !view.app.safetyBusy && !view.app.applying && !view.app.checkingInterface
-                        onClicked: view.askRestore(modelData)
+                        onClicked: view.app.askRestore(modelData)
                     }
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Theme.px(1); color: Theme.rule }
                 }
             }
         }
-    }
-
-    // Restoring asks first, with what it would change.
-    property var restoreTarget: null
-    property var restoreDiff: null
-    function askRestore(snap) {
-        restoreTarget = snap
-        restoreDiff = null
-        app.snapshotDiff(snap.id, function(d) { restoreDiff = d || { install: [], remove: [], failed: true } })
-    }
-    function diffText(d) {
-        if (!d) return "Working out what would change…"
-        if (d.failed) return "Could not work out what would change."
-        var lines = []
-        ;(d.install || []).forEach(function(c) { lines.push(c.from ? "• " + c.name + " " + c.from + " → " + c.to : "• install " + c.name + " " + c.to) })
-        ;(d.remove || []).forEach(function(n) { lines.push("• remove " + n) })
-        if (!lines.length) return "The installed mods already match this snapshot."
-        return lines.join("\n") + "\n\nThe interface restarts without mods while this happens, then with them, so veManager closes for a moment. Open it again to see the result."
-    }
-    // Deleting asks first.
-    property var deleteTarget: null
-    Dialog {
-        objectName: "delete-dialog"
-        shown: !!view.deleteTarget
-        title: view.deleteTarget ? "Delete the snapshot of " + Qt.formatDateTime(new Date(view.deleteTarget.created), "d MMM yyyy, hh:mm") + "?" : ""
-        message: !view.deleteTarget ? "" : (view.deleteTarget.knownGood ? "This is your known good snapshot. " : "")
-            + "Saved package files no other snapshot uses are deleted with it. Your installed mods are not changed."
-        buttons: [
-            Button { objectName: "delete-confirm"; text: "Delete"; primary: true
-                onClicked: { view.app.deleteSnapshot(view.deleteTarget.id); view.deleteTarget = null } },
-            Button { objectName: "delete-cancel"; text: "Cancel"; onClicked: view.deleteTarget = null }
-        ]
-    }
-
-    // A restore's progress, then its result (also after the restart it causes, from Backend.LastSnapshotJob).
-    Dialog {
-        objectName: "restore-progress"
-        property var job: view.app.snapshotJob
-        shown: !!job && job.kind === "restore"
-        title: !job ? "" : !job.done ? "Restoring the snapshot" : job.ok ? "Snapshot restored" : "Restore failed"
-        message: !job ? "" : !job.done ? (job.step || "Starting") + "…\n\nThe interface restarts without mods, then with them; veManager closes meanwhile."
-            : !job.ok ? job.error
-            : "Your mods are back as they were in the snapshot." + ((job.notes || []).length ? "\n\n" + job.notes.join("\n") : "")
-        buttons: [Button { objectName: "restore-progress-close"; text: "Close"; primary: true; visible: !!parent && !!view.app.snapshotJob && view.app.snapshotJob.done
-            onClicked: view.app.dismissSnapshotJob() }]
-    }
-    Dialog {
-        objectName: "restore-dialog"
-        shown: !!view.restoreTarget
-        title: view.restoreTarget ? "Restore the snapshot of " + Qt.formatDateTime(new Date(view.restoreTarget.created), "d MMM yyyy, hh:mm") + "?" : ""
-        message: view.diffText(view.restoreDiff)
-        buttons: [
-            Button {
-                objectName: "restore-confirm"; text: "Restore"; primary: true
-                enabled: !!view.restoreDiff && !view.restoreDiff.failed && ((view.restoreDiff.install || []).length + (view.restoreDiff.remove || []).length) > 0
-                onClicked: { view.app.restoreSnapshot(view.restoreTarget.id); view.restoreTarget = null }
-            },
-            Button { objectName: "restore-cancel"; text: "Cancel"; onClicked: view.restoreTarget = null }
-        ]
     }
 }
