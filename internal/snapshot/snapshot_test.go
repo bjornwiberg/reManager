@@ -220,7 +220,7 @@ func TestDiffAndRestore(t *testing.T) {
 		t.Fatalf("commit and restart: %s", all)
 	}
 	world, _ := os.ReadFile(filepath.Join(f.root, "home/root/.vellum/etc/apk/world"))
-	if string(world) != "bettertoc\nbig\nvemanager\nremarkable-os\nrmpp\nvellum\n" {
+	if string(world) != "bettertoc\nbig\nremarkable-os\nrmpp\nvellum\nvemanager\n" {
 		t.Fatalf("world = %q", world)
 	}
 	if len(steps) < 4 {
@@ -331,5 +331,35 @@ func TestRestoreFromAWorkingInterfaceRestartsItOnce(t *testing.T) {
 	all := strings.Join(f.commands, "\n")
 	if strings.Contains(all, "xovi/stock") || strings.Count(all, "xovi/start") != 1 {
 		t.Fatalf("commands:\n%s\nwant no stop first and one start at the end", all)
+	}
+}
+
+// Seen on the Paper Pro: the snapshot's world pinned veManager to the sideloaded file of an older build, and apk refused the commit
+// ("breaks: world[vemanager><Q1…]"). veManager's entry is the current one, and file pins become plain names.
+func TestRestoredWorldKeepsTheCurrentVeManagerAndDropsFilePins(t *testing.T) {
+	got := restoredWorld(
+		[]string{"bettertoc", "touch-lock><Q1abc=", "vemanager><Q1old=", "koreader=2026.07.1-r2", "remarkable-os"},
+		[]string{"bettertoc", "vemanager><Q1new=", "remarkable-os"})
+	want := "bettertoc touch-lock koreader=2026.07.1-r2 remarkable-os vemanager><Q1new="
+	if strings.Join(got, " ") != want {
+		t.Fatalf("world = %q, want %q", strings.Join(got, " "), want)
+	}
+}
+
+func TestRestoreFailsAndPutsTheWorldBackWhenApkRefuses(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	snap, _ := s.Create(context.Background(), "manual", nil)
+	f.write("/home/root/.vellum/lib/apk/db/installed", strings.Replace(testDB, "P:big\nV:2.0-r0", "P:broken\nV:0.1-r0", 1))
+	before := "bettertoc\nbroken\nvemanager\nremarkable-os\nrmpp\nvellum\n"
+	f.write("/home/root/.vellum/etc/apk/world", before)
+	f.failRun = func(cmd string) bool { return strings.HasSuffix(cmd, "--no-logfile add") }
+	_, err := s.Restore(context.Background(), snap, false, nil)
+	if err == nil || !strings.Contains(err.Error(), "the list is as it was before") {
+		t.Fatalf("err = %v", err)
+	}
+	world, _ := os.ReadFile(filepath.Join(f.root, "home/root/.vellum/etc/apk/world"))
+	if string(world) != before {
+		t.Fatalf("world = %q, want it put back to %q", world, before)
 	}
 }

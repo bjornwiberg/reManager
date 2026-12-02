@@ -559,22 +559,25 @@ func (s *Store) Restore(ctx context.Context, snap *Snapshot, stopFirst bool, pro
 	}
 
 	progress("Putting back the snapshot's list of mods")
-	worldPath := filepath.Join(s.c.VellumRoot, "etc/apk/world")
-	world := strings.Join(keepSelf(snap.World, pkgs), "\n") + "\n"
-	if err := os.WriteFile(s.host(worldPath)+".restore", []byte(world), 0o644); err != nil {
+	worldPath := s.host(filepath.Join(s.c.VellumRoot, "etc/apk/world"))
+	before, err := os.ReadFile(worldPath)
+	if err != nil {
 		return notes, err
 	}
-	if err := os.Rename(s.host(worldPath)+".restore", s.host(worldPath)); err != nil {
+	world := strings.Join(restoredWorld(snap.World, strings.Fields(string(before))), "\n") + "\n"
+	if err := writeFile(worldPath, []byte(world)); err != nil {
 		return notes, err
 	}
 	// Committing the world file (apk add with no packages, with the options vellum itself gives apk: its root, files installed under /)
-	// drops the pins the file installs added and removes what nothing asks for any more; installed versions
-	// that satisfy the world stay as they are.
+	// drops the pins the file installs added and removes what nothing asks for any more; installed versions that satisfy the world stay
+	// as they are. If apk refuses, the world file goes back as it was, and the restore failed.
 	if len(diff.Remove) > 0 {
 		progress(fmt.Sprintf("Removing %d %s the snapshot did not have", len(diff.Remove), plural(len(diff.Remove), "mod", "mods")))
 	}
 	if out, err := s.c.Run(ctx, fmt.Sprintf("%s --root %s --install-root / --no-logfile add", shellQuote(s.c.Apk), shellQuote(s.c.VellumRoot))); err != nil {
-		notes = append(notes, "Vellum could not finish: "+firstLine(out))
+		writeFile(worldPath, before)
+		s.c.Run(ctx, "systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/start")
+		return notes, fmt.Errorf("Vellum could not apply the snapshot's list of mods (%s); the list is as it was before", strings.TrimSpace(lastLines(out, 3)))
 	}
 
 	progress("Restarting the interface with mods")
@@ -582,20 +585,53 @@ func (s *Store) Restore(ctx context.Context, snap *Snapshot, stopFirst bool, pro
 	return notes, nil
 }
 
-// keepSelf keeps veManager in the world file when it is installed, so restoring an older snapshot does not remove it.
-func keepSelf(world []string, pkgs []installedPackage) []string {
-	out := append([]string(nil), world...)
-	for _, w := range world {
-		if w == Self || strings.HasPrefix(w, Self+"=") || strings.HasPrefix(w, Self+">") || strings.HasPrefix(w, Self+"<") || strings.HasPrefix(w, Self+"~") {
-			return out
+// restoredWorld is the snapshot's world file as it can be committed now. veManager's own entry is the current one, whatever the
+// snapshot had (it is never restored, and a restore must not remove it). Pins to a file (name><Q1…, from installing a .apk) become the
+// plain name: the saved file is not byte for byte the one pinned, and the version it installed stays as long as nothing asks for another.
+func restoredWorld(snapWorld, current []string) []string {
+	isSelf := func(w string) bool { return worldName(w) == Self }
+	var out []string
+	for _, w := range snapWorld {
+		if isSelf(w) {
+			continue
 		}
+		if i := strings.Index(w, "><"); i > 0 {
+			w = w[:i]
+		}
+		out = append(out, w)
 	}
-	for _, p := range pkgs {
-		if p.name == Self {
-			return append(out, Self)
+	for _, w := range current {
+		if isSelf(w) {
+			out = append(out, w)
 		}
 	}
 	return out
+}
+
+// worldName is the package name of a world entry (name, name=1.0, name>=1, name><Q1…, name@tag).
+func worldName(w string) string {
+	if i := strings.IndexAny(w, "=<>~@"); i > 0 {
+		return w[:i]
+	}
+	return w
+}
+
+func writeFile(path string, data []byte) error {
+	if err := os.WriteFile(path+".restore", data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(path+".restore", path)
+}
+
+func lastLines(s string, n int) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	for i := range lines {
+		lines[i] = strings.TrimSpace(lines[i])
+	}
+	return strings.Join(lines, " ")
 }
 
 func plural(n int, one, many string) string {
