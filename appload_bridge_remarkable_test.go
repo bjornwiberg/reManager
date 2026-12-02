@@ -659,3 +659,15 @@ func TestBackendMethodsAreNotServiceMethods(t *testing.T) {
 		}
 	}
 }
+
+// Output that arrives after an operation's op:done must not start tracking it again: the daemon would wait for it forever and never
+// exit (seen on the Paper Pro after an install: "the frontend closed while 1 operations run").
+func TestLateOutputDoesNotResurrectAFinishedOperation(t *testing.T) {
+	b, _ := newDemoBridge(t)
+	b.trackStart(callRequest{Method: "PackagesService.InstallPackages", Args: []json.RawMessage{json.RawMessage(`"op-install"`)}})
+	b.observe(&application.CustomEvent{Name: eventOperationDone, Data: map[string]any{"id": "op-install", "ok": true}})
+	b.observe(&application.CustomEvent{Name: eventOperationOutput, Data: OperationOutput{ID: "op-install", Text: "late line\n"}})
+	if n := b.operationsRunning(); n != 0 {
+		t.Fatalf("%d operations running after op:done and late output, want 0", n)
+	}
+}

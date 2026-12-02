@@ -128,6 +128,9 @@ QtObject {
         if (!s || !s.limitMB || s.neededMB <= s.limitMB) return ""
         return "<b>Not enough free space to save every mod.</b> Those not saved come from Vellum on a restore, possibly as a newer version. Free up space on the tablet to save them all."
     }
+    function deleteSnapshot(id) {
+        call("Backend.DeleteSnapshot", [id], function() { loadSafety() }, function(err) { showError(err.message || String(err)) })
+    }
     function markKnownGood(id) { call("Backend.MarkKnownGood", [id], function() { loadSafety() }) }
     function snapshotDiff(id, onResult) { call("Backend.SnapshotDiff", [id], onResult, function() { onResult(null) }) }
     // What the result banner says about the check after the last changes; "" when there is nothing to say.
@@ -153,6 +156,8 @@ QtObject {
         loadConnection()
         call("Backend.Status", [], resumeFrom)
         call("Backend.LastPlan", [], function(r) { if (r && !applying) applyResult = r })
+        // A restore restarts the interface, which closes veManager: its result is shown when it opens again.
+        call("Backend.LastSnapshotJob", [], function(r) { if (r && r.job) snapshotJob = Object.assign({}, r, { done: true }) })
         call("Backend.LastOperation", [], function(r) { lastOperation = r })
         call("OperationsService.PendingOperationPrompt", [], function(p) { if (p) prompt = p })
         loadInstalled()
@@ -449,8 +454,14 @@ QtObject {
     }
 
     function dismissResult() {
+        // While the interface is being checked after the changes, the result stays: its banner says so, and how the check ends.
+        if (checkingInterface) return
         applyResult = null
         call("Backend.ClearLastPlan", [])
+    }
+    function dismissSnapshotJob() {
+        snapshotJob = null
+        call("Backend.ClearLastSnapshotJob", [])
     }
 
     function respond(response) {

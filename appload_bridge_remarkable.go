@@ -128,6 +128,9 @@ type appLoadBridge struct {
 	mu         sync.Mutex
 	conns      map[*appload.Conn]int // frontends attached through each connection, from AppLoad's coordinator counts
 	running    map[string]*trackedOperation
+	// finished remembers operations that ended, so output arriving just after an op:done does not start tracking them again (which
+	// kept the daemon waiting for an operation that would never finish).
+	finished map[string]time.Time
 	last       *trackedOperation
 	lastActive time.Time
 }
@@ -143,7 +146,7 @@ func newAppLoadBridge(ctx context.Context, stateDir string) *appLoadBridge {
 	}
 	b := &appLoadBridge{
 		ctx: ctx, allowed: allowed,
-		conns: map[*appload.Conn]int{}, running: map[string]*trackedOperation{}, lastActive: time.Now(),
+		conns: map[*appload.Conn]int{}, running: map[string]*trackedOperation{}, finished: map[string]time.Time{}, lastActive: time.Now(),
 	}
 	planPath := ""
 	if stateDir != "" {
@@ -286,6 +289,7 @@ func (b *appLoadBridge) call(req callRequest) callResult {
 	if slices.Contains(safetyMethods, req.Method) {
 		result, err := b.callSafety(req.Method, req.Args)
 		if err != nil {
+			log.Printf("%s: %v", req.Method, err)
 			return callResult{ID: req.ID, Error: &application.CallError{Message: err.Error(), Kind: application.RuntimeError}}
 		}
 		data, _ := json.Marshal(result)
@@ -511,6 +515,10 @@ func (b *appLoadBridge) observe(event *application.CustomEvent) {
 	b.mu.Lock()
 	op, ok := b.running[head.ID]
 	if !ok {
+		if _, ended := b.finished[head.ID]; ended {
+			b.mu.Unlock()
+			return
+		}
 		op = &trackedOperation{ID: head.ID, StartedAt: time.Now()}
 		b.running[head.ID] = op
 	}
@@ -537,6 +545,12 @@ func (b *appLoadBridge) observe(event *application.CustomEvent) {
 		now := time.Now()
 		op.FinishedAt, op.Result, op.Prompt = &now, data, nil
 		delete(b.running, head.ID)
+		for id, at := range b.finished {
+			if time.Since(at) > time.Hour {
+				delete(b.finished, id)
+			}
+		}
+		b.finished[head.ID] = now
 		b.last = op
 		copied := *op
 		finished = &copied

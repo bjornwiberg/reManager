@@ -384,6 +384,19 @@ func (s *Store) MarkKnownGood(id string) error {
 	return nil
 }
 
+// Delete removes a snapshot, and the stored files no other snapshot uses.
+func (s *Store) Delete(id string) error {
+	snap, err := s.Get(id)
+	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(filepath.Join(s.c.Dir, snap.ID)); err != nil {
+		return err
+	}
+	s.Prune()
+	return nil
+}
+
 // Prune keeps the newest Keep snapshots and the known good one, and deletes stored files no snapshot uses.
 func (s *Store) Prune() {
 	kept := 0

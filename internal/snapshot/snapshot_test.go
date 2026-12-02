@@ -292,3 +292,29 @@ func TestKnownGoodAndPrune(t *testing.T) {
 		t.Fatal("a path is not a snapshot id")
 	}
 }
+
+func TestDeleteRemovesTheFilesOnlyItUsed(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	first, _ := s.Create(context.Background(), "manual", nil)
+	f.write("/home/root/.vellum/lib/apk/db/installed", strings.Replace(testDB, "V:1.5.1-r1", "V:1.5.3-r1", 1))
+	f.now = f.now.Add(time.Hour)
+	second, _ := s.Create(context.Background(), "manual", nil)
+	f.now = time.Now().Add(2 * time.Minute) // past Prune's grace for files saved in the last minute (it compares with their mtime)
+	store := filepath.Join(f.root, "snapshots/store")
+	if err := s.Delete(second.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(store, "bettertoc-1.5.3-r1.apk")); !os.IsNotExist(err) {
+		t.Errorf("the version only the deleted snapshot used is still stored (%v)", err)
+	}
+	if _, err := os.Stat(filepath.Join(store, "bettertoc-1.5.1-r1.apk")); err != nil {
+		t.Errorf("the version the other snapshot uses is gone: %v", err)
+	}
+	if got := s.List(); len(got) != 1 || got[0].ID != first.ID {
+		t.Fatalf("left %v", got)
+	}
+	if err := s.Delete("nope"); err == nil {
+		t.Fatal("deleting a snapshot that does not exist")
+	}
+}

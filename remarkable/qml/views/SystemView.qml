@@ -212,7 +212,7 @@ Item {
                     width: parent.width
                     height: Theme.px(68)
                     Column {
-                        anchors.left: parent.left; anchors.right: restore.left; anchors.rightMargin: Theme.px(12)
+                        anchors.left: parent.left; anchors.right: remove.left; anchors.rightMargin: Theme.px(12)
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: Theme.px(2)
                         Label {
@@ -224,6 +224,14 @@ Item {
                             text: (modelData.reason === "pre-apply" ? "Before changes" : modelData.reason === "known-good" ? "After changes that worked" : "Taken by hand")
                                 + " · " + modelData.mods + (modelData.mods === 1 ? " mod" : " mods") + (modelData.otherOS ? " · other OS version" : "")
                         }
+                    }
+                    IconButton {
+                        id: remove
+                        objectName: "delete-snapshot-" + index
+                        icon: "trash"; name: "Delete snapshot"
+                        anchors.right: restore.left; anchors.rightMargin: Theme.px(10); anchors.verticalCenter: parent.verticalCenter
+                        enabled: !view.app.safetyBusy && !view.app.applying && !view.app.checkingInterface
+                        onClicked: view.deleteTarget = modelData
                     }
                     Button {
                         id: restore
@@ -254,7 +262,34 @@ Item {
         ;(d.install || []).forEach(function(c) { lines.push(c.from ? "• " + c.name + " " + c.from + " → " + c.to : "• install " + c.name + " " + c.to) })
         ;(d.remove || []).forEach(function(n) { lines.push("• remove " + n) })
         if (!lines.length) return "The installed mods already match this snapshot."
-        return lines.join("\n") + "\n\nThe interface runs without mods while this happens, then restarts with them."
+        return lines.join("\n") + "\n\nThe interface restarts without mods while this happens, then with them, so veManager closes for a moment. Open it again to see the result."
+    }
+    // Deleting asks first.
+    property var deleteTarget: null
+    Dialog {
+        objectName: "delete-dialog"
+        shown: !!view.deleteTarget
+        title: view.deleteTarget ? "Delete the snapshot of " + Qt.formatDateTime(new Date(view.deleteTarget.created), "d MMM yyyy, hh:mm") + "?" : ""
+        message: !view.deleteTarget ? "" : (view.deleteTarget.knownGood ? "This is your known good snapshot. " : "")
+            + "Saved package files no other snapshot uses are deleted with it. Your installed mods are not changed."
+        buttons: [
+            Button { objectName: "delete-confirm"; text: "Delete"; primary: true
+                onClicked: { view.app.deleteSnapshot(view.deleteTarget.id); view.deleteTarget = null } },
+            Button { objectName: "delete-cancel"; text: "Cancel"; onClicked: view.deleteTarget = null }
+        ]
+    }
+
+    // A restore's progress, then its result (also after the restart it causes, from Backend.LastSnapshotJob).
+    Dialog {
+        objectName: "restore-progress"
+        property var job: view.app.snapshotJob
+        shown: !!job && job.kind === "restore"
+        title: !job ? "" : !job.done ? "Restoring the snapshot" : job.ok ? "Snapshot restored" : "Restore failed"
+        message: !job ? "" : !job.done ? (job.step || "Starting") + "…\n\nThe interface restarts without mods, then with them; veManager closes meanwhile."
+            : !job.ok ? job.error
+            : "Your mods are back as they were in the snapshot." + ((job.notes || []).length ? "\n\n" + job.notes.join("\n") : "")
+        buttons: [Button { objectName: "restore-progress-close"; text: "Close"; primary: true; visible: !!parent && !!view.app.snapshotJob && view.app.snapshotJob.done
+            onClicked: view.app.dismissSnapshotJob() }]
     }
     Dialog {
         objectName: "restore-dialog"

@@ -714,8 +714,13 @@ TestCase {
         fake.emitEvent("snapshot:progress", { job: "snapshot-1", step: "Removing 1 mod the snapshot did not have" })
         tryVerify(function() { return state.snapshotJob && state.snapshotJob.step.indexOf("Removing") === 0 })
         verify(!findChild(root, "take-snapshot").enabled, "nothing else starts while a snapshot is restored")
+        verify(findChild(root, "restore-progress").visible, "a restore shows its progress")
         fake.emitEvent("snapshot:done", { job: "snapshot-1", kind: "restore", ok: true, notes: [] })
         tryVerify(function() { return state.snapshotJob.done && findChild(root, "take-snapshot").enabled })
+        compare(findChild(findChild(root, "restore-progress"), "dialog-title").text, "Snapshot restored")
+        click(root, "restore-progress-close")
+        tryVerify(function() { return fake.callsTo("Backend.ClearLastSnapshotJob").length === 1 })
+        verify(!findChild(root, "restore-progress").visible)
 
         scrollTo(sc, findChild(root, "auto-rollback"))
         click(root, "auto-rollback")
@@ -739,6 +744,47 @@ TestCase {
         compare(state.storageNote(), "")
         state.safetyStatus = { autoRollback: true, usedMB: 290, limitMB: 300, neededMB: 410, mods: 40, freeMB: 3000 }
         verify(state.storageNote().indexOf("Not enough free space") >= 0)
+    }
+
+    function test_deletingASnapshotAsksFirst() {
+        var snaps = [
+            { id: "s2", created: "2026-12-02T10:15:00Z", reason: "known-good", mods: 31, knownGood: true },
+            { id: "s1", created: "2026-12-02T10:10:00Z", reason: "pre-apply", mods: 30, knownGood: false }]
+        var root = start({ "Backend.Snapshots": function() { return snaps }, "Backend.DeleteSnapshot": function(args) { snaps = snaps.filter(function(s) { return s.id !== args[0] }); return null } })
+        var state = app(root)
+        click(root, "segment-system")
+        tryVerify(function() { return state.snapshots.length === 2 }, 3000)
+        var sc = findChild(root, "system-view").scroller
+        scrollTo(sc, findChild(root, "delete-snapshot-0"))
+        click(root, "delete-snapshot-0")
+        var dialog = findChild(root, "delete-dialog")
+        verify(dialog.visible)
+        verify(dialog.message.indexOf("known good") >= 0, "deleting the known good snapshot says so")
+        click(root, "delete-confirm")
+        tryVerify(function() { return fake.callsTo("Backend.DeleteSnapshot").length === 1 })
+        compare(fake.callsTo("Backend.DeleteSnapshot")[0].args, ["s2"])
+        tryVerify(function() { return state.snapshots.length === 1 && state.snapshots[0].id === "s1" })
+    }
+
+    // A restore restarts the interface and closes veManager; its result is there when it opens again.
+    function test_restoreResultAfterTheRestart() {
+        var root = start({ "Backend.LastSnapshotJob": { job: "snapshot-9", kind: "restore", ok: true, id: "s1", notes: ["koreader was installed at its newest version, not 2026.07.1-r2"] } })
+        var state = app(root)
+        tryVerify(function() { return !!state.snapshotJob && state.snapshotJob.done }, 3000)
+        click(root, "segment-system")
+        tryVerify(function() { return findChild(root, "restore-progress").visible })
+        verify(findChild(findChild(root, "restore-progress"), "dialog-message").text.indexOf("koreader was installed at its newest version") >= 0)
+    }
+
+    // Done on the Applying view leaves the result while the interface is checked, so the banner says so.
+    function test_doneKeepsTheCheckingBanner() {
+        var root = start({})
+        var state = app(root)
+        state.applyResult = { planId: "p", outcome: "succeeded", done: ["install"], request: {}, safety: { health: "checking", snapshot: "s1" } }
+        state.dismissResult()
+        verify(state.applyResult !== null)
+        compare(fake.callsTo("Backend.ClearLastPlan").length, 0)
+        tryCompare(findChild(root, "result-banner"), "visible", true)
     }
 
     function test_systemShowsVeManagersVersion() {

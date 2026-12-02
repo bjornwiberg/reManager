@@ -286,7 +286,7 @@ func (s *safety) after(planID string, result *planSafety, baseline int, update f
 	// Last resort: the interface without mods, so the tablet stays usable.
 	s.run(ctx, "systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/stock")
 	result.Health = "rollback-failed"
-	result.Message = reason + " Putting back your previous mods did not help (" + err.Error() + "), so the interface now runs without mods. Over SSH: "+snapshotCommand+" list, then restore one; or vellum del the mods you just added."
+	result.Message = reason + " Putting back your previous mods did not help (" + err.Error() + "), so the interface now runs without mods. Over SSH: " + snapshotCommand + " list, then restore one; or vellum del the mods you just added."
 	update()
 }
 
@@ -303,13 +303,22 @@ func (s *safety) startJob(kind string, work func(ctx context.Context, progress f
 	id := fmt.Sprintf("snapshot-%d", time.Now().UnixNano())
 	s.job = id
 	s.mu.Unlock()
+	log.Printf("snapshot job %s (%s) started", id, kind)
 	go func() {
 		snapID, notes, err := work(s.b.ctx, func(step string) {
+			log.Printf("snapshot job %s: %s", id, step)
 			s.b.DispatchWailsEvent(&application.CustomEvent{Name: eventSnapshotProgress, Data: map[string]string{"job": id, "step": step}})
 		})
-		done := map[string]any{"job": id, "kind": kind, "ok": err == nil, "notes": notes, "id": snapID}
+		done := snapshotJobResult{Job: id, Kind: kind, OK: err == nil, Notes: notes, ID: snapID, FinishedAt: time.Now()}
 		if err != nil {
-			done["error"] = err.Error()
+			done.Error = err.Error()
+			log.Printf("snapshot job %s failed: %v", id, err)
+		} else {
+			log.Printf("snapshot job %s done (%s)", id, snapID)
+		}
+		// Kept on disk: a restore restarts the interface, which closes veManager, so the result is shown when it opens again.
+		if data, err := json.Marshal(done); err == nil {
+			os.WriteFile(s.lastJobPath(), data, 0o600)
 		}
 		s.mu.Lock()
 		s.job = ""
@@ -317,6 +326,31 @@ func (s *safety) startJob(kind string, work func(ctx context.Context, progress f
 		s.b.DispatchWailsEvent(&application.CustomEvent{Name: eventSnapshotDone, Data: done})
 	}()
 	return id, nil
+}
+
+// snapshotJobResult is how a snapshot taken or restored by hand ended (snapshot:done, Backend.LastSnapshotJob).
+type snapshotJobResult struct {
+	Job        string    `json:"job"`
+	Kind       string    `json:"kind"`
+	OK         bool      `json:"ok"`
+	Error      string    `json:"error,omitempty"`
+	Notes      []string  `json:"notes,omitempty"`
+	ID         string    `json:"id,omitempty"`
+	FinishedAt time.Time `json:"finishedAt"`
+}
+
+func (s *safety) lastJobPath() string { return filepath.Join(s.dir, "snapshot-last-job.json") }
+
+func (s *safety) lastJob() *snapshotJobResult {
+	data, err := os.ReadFile(s.lastJobPath())
+	if err != nil {
+		return nil
+	}
+	var r snapshotJobResult
+	if json.Unmarshal(data, &r) != nil {
+		return nil
+	}
+	return &r
 }
 
 func (s *safety) busy() bool {
@@ -388,6 +422,19 @@ func (b *appLoadBridge) callSafety(method string, args []json.RawMessage) (any, 
 			notes, err := s.store().Restore(ctx, snap, progress)
 			return snap.ID, notes, err
 		})
+	case "Backend.LastSnapshotJob":
+		if s.busy() {
+			return nil, nil
+		}
+		return s.lastJob(), nil
+	case "Backend.ClearLastSnapshotJob":
+		os.Remove(s.lastJobPath())
+		return nil, nil
+	case "Backend.DeleteSnapshot":
+		if s.b.plans.running() || s.busy() {
+			return nil, errors.New("snapshots cannot be deleted while changes are applied or checked, or a snapshot is restored")
+		}
+		return nil, s.store().Delete(stringArg())
 	case "Backend.MarkKnownGood":
 		return nil, s.store().MarkKnownGood(stringArg())
 	case "Backend.SafetySettings":
@@ -404,5 +451,6 @@ func (b *appLoadBridge) callSafety(method string, args []json.RawMessage) (any, 
 
 var safetyMethods = []string{
 	"Backend.Snapshots", "Backend.SnapshotDiff", "Backend.CreateSnapshot", "Backend.RestoreSnapshot", "Backend.MarkKnownGood",
-	"Backend.SafetySettings", "Backend.SetAutoRollback",
+	"Backend.SafetySettings", "Backend.SetAutoRollback", "Backend.LastSnapshotJob", "Backend.ClearLastSnapshotJob",
+	"Backend.DeleteSnapshot",
 }

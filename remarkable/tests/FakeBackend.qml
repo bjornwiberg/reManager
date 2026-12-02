@@ -23,6 +23,8 @@ QtObject {
         r["Backend.ClearLastPlan"] = null
         r["Backend.Snapshots"] = []
         r["Backend.SafetySettings"] = { autoRollback: true }
+        r["Backend.LastSnapshotJob"] = null
+        r["Backend.ClearLastSnapshotJob"] = null
         for (var k in (overrides || {}))
             r[k] = overrides[k]
         responses = r

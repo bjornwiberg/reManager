@@ -21,7 +21,8 @@ const snapshotUsage = `usage: ` + snapshotCommand + ` <command>
   show <id>            what restoring it would change
   create               take a snapshot of the mods installed now
   restore <id>         put that set of mods back; <id> can be known-good or last
-  known-good <id>      make it the known good snapshot`
+  known-good <id>      make it the known good snapshot
+  delete <id>          delete it (and the saved package files only it used)`
 
 func runSnapshotCommand(args []string) error {
 	dir, err := configDir()
@@ -102,6 +103,15 @@ func runSnapshotCommand(args []string) error {
 			return err
 		}
 		fmt.Println("Restored " + s.ID + ".")
+	case "delete":
+		id, err := arg()
+		if err != nil {
+			return err
+		}
+		if err := store.Delete(id); err != nil {
+			return err
+		}
+		fmt.Println("Deleted " + id + ".")
 	case "known-good":
 		id, err := arg()
 		if err != nil {
