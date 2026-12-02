@@ -1,6 +1,17 @@
-# Left out of GitHub's source archives, which veManager's Vellum recipe builds from (packages/vemanager/VELBUILD): reManager's guide
-# releases, store assets, Flatpak manifests and recorded test data are not needed to build the tablet app.
-docs/guide export-ignore
+# Left out of GitHub's source archives, which veManager's Vellum recipe builds from (packages/vemanager/VELBUILD). The tablet app needs
+# only the Go code, build/wails-patches, remarkable/ and scripts/: not reManager's desktop and mobile builds, its web frontend (the QML
+# uses committed modules generated from it), docs, store assets or recorded test data. The files stay in the repository, so reManager's
+# updates still merge.
+docs export-ignore
 assets export-ignore
 flatpak export-ignore
 testdata export-ignore
+frontend export-ignore
+.github export-ignore
+build/android export-ignore
+build/ios export-ignore
+build/darwin export-ignore
+build/windows export-ignore
+build/linux export-ignore
+build/docker export-ignore
+build/appicon.icon export-ignore

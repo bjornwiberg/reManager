@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Runs the Vellum recipe's build() and package() the way Vellum's vbuild does in essence: in the recipe's image, on the source archive,
+# for one architecture. Without an archive it makes one from HEAD (git archive, as GitHub's archive of a tag). Checks the result's layout.
+#
+#   scripts/remarkable/vbuild-local.sh [aarch64|armv7] [source.tar.gz]
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+carch=${1:-aarch64}
+recipe=packaging/vellum/vemanager/VELBUILD
+pkgver=$(sed -n 's/^pkgver=//p' "$recipe")
+image=$(sed -n 's/^image="\(.*\)"/\1/p' "$recipe")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+if [ -n "${2:-}" ]; then
+	cp "$2" "$work/source.tar.gz"
+else
+	git archive --prefix="veManager-appload-v$pkgver/" HEAD | gzip > "$work/source.tar.gz"
+fi
+
+docker run --rm --platform linux/amd64 -e CARCH="$carch" -v "$work:/w" -v "$PWD/$recipe:/VELBUILD:ro" "$image" bash -ec '
+	# The build runs in the container'"'"'s own filesystem, as in vbuild; a folder shared with macOS rejects some permission changes.
+	srcdir=/build/src pkgdir=/build/pkg
+	mkdir -p "$srcdir" "$pkgdir"
+	tar -xzf /w/source.tar.gz -C "$srcdir"
+	. /VELBUILD
+	build >/w/build.log 2>&1 || { tail -40 /w/build.log; exit 1; }
+	package
+	cd "$pkgdir" && find . -type f | sort
+	file home/root/xovi/exthome/appload/vemanager/backend/entry 2>/dev/null || true
+'
