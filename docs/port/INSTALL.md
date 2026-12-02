@@ -14,9 +14,9 @@ First target: reMarkable Paper Pro. The same steps work for the reMarkable 1 and
 
 ### 1. Get the package
 
-**Download it** from the [v1.2.0 release](https://github.com/bjornwiberg/veManager/releases/tag/appload-v1.2.0): `vemanager-1.2.0-r0-aarch64.apk` for a Paper Pro or Paper Pro Move, `vemanager-1.2.0-r0-armv7.apk` for a reMarkable 1 or 2.
+Until veManager is in the Vellum index (`vellum add vemanager`), build the package yourself. Releases carry no prebuilt packages: Vellum builds veManager from the release's source.
 
-**Or build it yourself.** You need Git, Go 1.26, Node.js with npm, and Docker (running). On a Mac or Linux:
+**Build it.** You need Git, Go 1.26, Node.js with npm, and Docker (running). On a Mac or Linux:
 
 ```sh
 git clone -b appload-v1.2.0 https://github.com/bjornwiberg/veManager.git
