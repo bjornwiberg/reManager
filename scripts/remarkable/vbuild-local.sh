@@ -9,7 +9,8 @@ cd "$(dirname "$0")/../.."
 carch=${1:-aarch64}
 recipe=packaging/vellum/vemanager/VELBUILD
 pkgver=$(sed -n 's/^pkgver=//p' "$recipe")
-image=$(sed -n 's/^image="\(.*\)"/\1/p' "$recipe")
+# The recipe names its image with image="…" or an image() function of $CARCH.
+image=$(CARCH="$carch" bash -c '. "$1"; if declare -F image >/dev/null; then image; else echo "$image"; fi' _ "$recipe")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 if [ -n "${2:-}" ]; then
