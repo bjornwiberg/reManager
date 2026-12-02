@@ -461,7 +461,7 @@ func TestPortBackendSurvivesXochitlRestart(t *testing.T) {
 			t.Errorf("%s is not installed after the install finished in the background: %s", mod, installed)
 		}
 	}
-	if saved := tablet.run("cat /home/root/.config/reManager/appload-last-operation.json"); !strings.Contains(saved, `"op-install"`) {
+	if saved := tablet.run("cat /home/root/.config/veManager/appload-last-operation.json"); !strings.Contains(saved, `"op-install"`) {
 		t.Errorf("the last operation is not on disk: %s", saved)
 	}
 
