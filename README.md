@@ -29,12 +29,10 @@ A manager for [Vellum](https://github.com/vellum-dev/vellum) mods that runs on t
 
 <img src="docs/port/screenshots/landscape.png" width="540" alt="veManager in landscape: three cards per row">
 
-*Rendered from the app's QML with demo data; more in [docs/port](docs/port/README.md#screenshots).*
-
 ## Supported tablets
 
 reMarkable Paper Pro (tested on OS 3.28), Paper Pro Move, reMarkable 1 and 2 (tested in emulation): wherever AppLoad runs.
 
-## Credits and licence
+## Licence
 
-GPL-3.0. veManager is based on [reManager](https://github.com/rmitchellscott/reManager) by Mitchell Scott, a desktop and mobile app for managing mods on reMarkable tablets, and this repository is a fork of it: veManager's code is on this branch (`port/appload`), reManager's on `main`. veManager is not made or supported by the reManager project, so please do not report its problems there. AppLoad is by asivery; Vellum is by the Vellum project.
+GPL-3.0. Based on [reManager](https://github.com/rmitchellscott/reManager) by Mitchell Scott; veManager is not made or supported by the reManager project.
