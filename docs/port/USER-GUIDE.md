@@ -152,6 +152,11 @@ When the interface stays up instead, the changes are kept and that set becomes y
 
 <img src="screenshots/rollback-healthy.png" width="200" alt="The interface works with the changes; this set is now the known good one">
 
+**With launcherctl** (installed with `launcherctl-appload` or `launcherctl-oxide`), launcherctl decides which launcher runs the interface, and veManager goes through it: a restore stops and restarts the interface with `launcherctl stop-launcher` and `restart-launcher`, never xovi's scripts directly, so your chosen launcher stays in charge.
+
+- **AppLoad or no launcher** (`appload`, `none`): everything above works, automatic rollback included. veManager's rollback acts after two crashes, before launcherctl's own failure handler would switch to stock xochitl.
+- **A launcher that replaces xochitl, such as oxide**: automatic rollback is not available, because veManager watches xochitl and cannot tell whether another launcher is healthy; System › Safety says so. Snapshots are still taken before changes, and restoring them (in veManager or over SSH) works through launcherctl.
+
 What it does not cover: settings and files mods write after they are installed, changes made outside Vellum, and a mod that breaks part of the interface without crashing it. Restore by hand for those.
 
 **When the interface does not come back** and veManager cannot be opened, the same snapshots work over SSH:

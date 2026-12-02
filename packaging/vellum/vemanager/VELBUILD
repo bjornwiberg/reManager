@@ -4,7 +4,7 @@
 # scripts/update-checksums.sh once the tag exists.
 maintainer="Björn Wiberg <b@bjrn.nu>"
 pkgname=vemanager
-pkgver=1.2.0
+pkgver=1.2.1
 pkgrel=0
 upstream_author="bjornwiberg"
 category="apps"

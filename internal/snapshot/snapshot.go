@@ -60,6 +60,26 @@ func Tablet(dir string, run Runner, download Downloader) Config {
 	}
 }
 
+// Launcherctl is oxide's launcher switch, which Vellum installs with launcherctl-appload or launcherctl-oxide. When it is there, it
+// owns starting and stopping the interface, so veManager goes through it rather than xovi's scripts.
+const (
+	Launcherctl   = "/home/root/.vellum/bin/launcherctl"
+	launcherShare = "/home/root/.vellum/share/launcherctl"
+)
+
+// StopModsScript starts the interface without mods, so a broken mod cannot crash it: with launcherctl, the current launcher is stopped
+// and stock xochitl started (what launcherctl's own failure handler does), without it xovi's stock script.
+func StopModsScript() string {
+	return fmt.Sprintf("systemctl reset-failed xochitl 2>/dev/null; if [ -x %[1]s ]; then %[1]s stop-launcher; %[2]s/none start; else /home/root/xovi/stock; fi",
+		Launcherctl, launcherShare)
+}
+
+// StartScript (re)starts the interface as the tablet is set up: with launcherctl, the launcher it has chosen (restart-launcher also
+// stops stock xochitl started by StopModsScript), without it xochitl with mods through xovi's start script.
+func StartScript() string {
+	return fmt.Sprintf("systemctl reset-failed xochitl 2>/dev/null; if [ -x %[1]s ]; then %[1]s restart-launcher; else /home/root/xovi/start; fi", Launcherctl)
+}
+
 // DefaultLimit is the store's default size limit.
 const DefaultLimit = 500 << 20
 
@@ -525,7 +545,7 @@ func (s *Store) Restore(ctx context.Context, snap *Snapshot, stopFirst bool, pro
 
 	if stopFirst {
 		progress("Starting the interface without mods")
-		s.c.Run(ctx, "systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/stock")
+		s.c.Run(ctx, StopModsScript())
 	}
 
 	files := map[string]string{}
@@ -582,13 +602,18 @@ func (s *Store) Restore(ctx context.Context, snap *Snapshot, stopFirst bool, pro
 		progress(fmt.Sprintf("Removing %d %s the snapshot did not have", len(diff.Remove), plural(len(diff.Remove), "mod", "mods")))
 	}
 	if out, err := s.c.Run(ctx, fmt.Sprintf("%s --root %s --install-root / --no-logfile add", shellQuote(s.c.Apk), shellQuote(s.c.VellumRoot))); err != nil {
-		writeFile(worldPath, before)
-		s.c.Run(ctx, "systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/start")
-		return notes, fmt.Errorf("Vellum could not apply the snapshot's list of mods (%s); the list is as it was before", strings.TrimSpace(lastLines(out, 3)))
+		// apk can exit with an error for a script of an unrelated package while the set came out right: judge by the result.
+		if after, derr := s.Diff(snap); derr == nil && after.Empty() {
+			notes = append(notes, "Vellum reported a problem, but the mods match the snapshot: "+strings.TrimSpace(lastLines(out, 2)))
+		} else {
+			writeFile(worldPath, before)
+			s.c.Run(ctx, StartScript())
+			return notes, fmt.Errorf("Vellum could not apply the snapshot's list of mods (%s); the list is as it was before", strings.TrimSpace(lastLines(out, 3)))
+		}
 	}
 
 	progress("Restarting the interface with mods")
-	s.c.Run(ctx, "systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/start")
+	s.c.Run(ctx, StartScript())
 	return notes, nil
 }
 

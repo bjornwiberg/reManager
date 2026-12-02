@@ -20,3 +20,11 @@ func TestAutoLimitSizesStorageFromTheMods(t *testing.T) {
 		}
 	}
 }
+
+func TestRollbackWatchesOnlyXochitl(t *testing.T) {
+	for launcher, want := range map[string]bool{"": true, "none": true, "appload": true, "oxide": false} {
+		if got := watchable(launcher); got != want {
+			t.Errorf("watchable(%q) = %v, want %v", launcher, got, want)
+		}
+	}
+}

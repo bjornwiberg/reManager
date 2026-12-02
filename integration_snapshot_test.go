@@ -82,6 +82,22 @@ func TestPortSnapshotRestoresOverSSH(t *testing.T) {
 	}
 }
 
+// addSomePlainMod installs the first plain mod (no dependencies) that installs cleanly on the fake tablet: some run scripts its
+// userland cannot.
+func addSomePlainMod(t *testing.T, tablet *fakeTablet, app *testApp) string {
+	t.Helper()
+	for _, name := range modsCatalogPicks(app, func(pkg PackageInfo) bool { return len(pkg.Depends) == 0 && len(pkg.Provides) == 0 }) {
+		// Judged by what is installed: with launcherctl's scripts unrunnable here, every apk run reports errors.
+		tablet.tryRun(vellum.VellumBin + " add " + name + " 2>&1")
+		if _, installed := modsInstalledVersions(t, app)[name]; installed {
+			return name
+		}
+		tablet.run(vellum.VellumBin + " del " + name + " 2>&1 || true")
+	}
+	t.Fatal("no plain mod installs on the fake tablet")
+	return ""
+}
+
 func fields(s string) string {
 	f := strings.Fields(s)
 	slices.Sort(f)
@@ -149,5 +165,58 @@ func TestPortBackendRollsBackWhenTheInterfaceCrashes(t *testing.T) {
 	snaps := f.call(10*time.Second, "Backend.Snapshots")
 	if !strings.Contains(string(snaps), `"reason":"pre-apply"`) {
 		t.Errorf("snapshots %s", snaps)
+	}
+}
+
+// With launcherctl (launcherctl-appload, launcherctl-oxide), which owns starting and stopping the interface: a restore goes through it
+// and leaves its launcher running with mods, and with a launcher that replaces xochitl, automatic rollback says it cannot watch it.
+func TestPortSnapshotWithLauncherctl(t *testing.T) {
+	requireDocker(t)
+	// As launcherTablet, on OS 3.28 (the live index's launcher packages need it; launcherTablet's fake runs 3.27).
+	tablet, app := vellumTabletOn(t, "3.28.0.172")
+	run := installForSystemTest(t, app, "launcherctl-appload", "launcherctl-oxide")
+	if !run.result.OK {
+		for _, failure := range strings.Split(run.result.Error, "ERROR: ")[1:] {
+			if !unrunnableLauncherScript.MatchString(strings.TrimSpace(failure)) {
+				t.Fatalf("launcher install: %s\n%s", run.result.Error, run.output)
+			}
+		}
+	}
+	tablet.run("install -m 755 /fake/launcherctl /home/root/.vellum/bin/launcherctl && /fake/write-hashtab /home/root/xovi/exthome/qt-resource-rebuilder/hashtab")
+	tablet.run("/home/root/.vellum/bin/launcherctl switch-launcher appload --start")
+	installPortBinaries(t, tablet)
+	snapshotCmd := "HOME=/home/root /fake/entry snapshot "
+
+	out := tablet.run(snapshotCmd + "create 2>&1")
+	if !strings.Contains(out, "Took snapshot") {
+		t.Fatalf("snapshot create:\n%s", out)
+	}
+	id := strings.Fields(out[strings.Index(out, "Took snapshot")+len("Took snapshot"):])[0]
+	extra := addSomePlainMod(t, tablet, app)
+
+	// Log launcherctl's commands (appload's launcher script itself calls xovi's start, so that is no sign of going around launcherctl).
+	tablet.run(`mv /home/root/.vellum/bin/launcherctl /home/root/.vellum/bin/launcherctl.real && printf '#!/bin/bash\necho "$*" >> /tmp/launcherctl.calls\nexec /home/root/.vellum/bin/launcherctl.real "$@"\n' > /home/root/.vellum/bin/launcherctl && chmod +x /home/root/.vellum/bin/launcherctl`)
+	out = tablet.run(snapshotCmd + "restore " + id + " 2>&1")
+	if !strings.Contains(out, "Restored") {
+		t.Fatalf("snapshot restore:\n%s", out)
+	}
+	if v, ok := modsInstalledVersions(t, app)[extra]; ok {
+		t.Errorf("%s (%s) is still installed after the restore", extra, v)
+	}
+	if calls := tablet.run("cat /tmp/launcherctl.calls 2>/dev/null"); !strings.Contains(calls, "stop-launcher") || !strings.Contains(calls, "restart-launcher") {
+		t.Errorf("launcherctl was asked %q; with launcherctl the restore stops and restarts the interface through it", calls)
+	}
+	if status := currentXochitlStatus(t, app); status.CurrentLauncher != "appload" || status.ActiveLauncher != "appload" || !status.Running || !status.XoviActive {
+		t.Errorf("after the restore: %+v, want the appload launcher running with mods", status)
+	}
+
+	// A launcher that replaces xochitl: automatic rollback cannot watch it, and says so.
+	tablet.run("ln -sfn oxide /home/root/.vellum/share/launcherctl/current")
+	f := startBackendInXochitl(t, tablet)
+	f.send(-2, "1")
+	f.event(30*time.Second, portEventHello, nil)
+	status := f.call(10*time.Second, "Backend.SafetySettings")
+	if !strings.Contains(string(status), `"launcher":"oxide"`) || !strings.Contains(string(status), `"watchable":false`) {
+		t.Errorf("safety status with oxide: %s", status)
 	}
 }

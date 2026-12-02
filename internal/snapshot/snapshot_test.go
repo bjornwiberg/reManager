@@ -216,7 +216,7 @@ func TestDiffAndRestore(t *testing.T) {
 	if !strings.Contains(all, "add --allow-untrusted '"+filepath.Join(f.root, "snapshots/store/bettertoc-1.5.1-r1.apk")+"' 'big=2.0-r0'") {
 		t.Fatalf("installs: %s", all)
 	}
-	if !strings.Contains(all, "--no-logfile add") || !strings.HasSuffix(all, "/home/root/xovi/start") {
+	if !strings.Contains(all, "--no-logfile add") || !strings.HasSuffix(all, StartScript()) {
 		t.Fatalf("commit and restart: %s", all)
 	}
 	world, _ := os.ReadFile(filepath.Join(f.root, "home/root/.vellum/etc/apk/world"))
@@ -329,7 +329,7 @@ func TestRestoreFromAWorkingInterfaceRestartsItOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	all := strings.Join(f.commands, "\n")
-	if strings.Contains(all, "xovi/stock") || strings.Count(all, "xovi/start") != 1 {
+	if strings.Contains(all, StopModsScript()) || strings.Count(all, StartScript()) != 1 {
 		t.Fatalf("commands:\n%s\nwant no stop first and one start at the end", all)
 	}
 }
@@ -382,5 +382,35 @@ func TestTheSnapshotBeingRestoredIsNotPruned(t *testing.T) {
 	s.Prune()
 	if _, err := s.Get(oldest.ID); err == nil {
 		t.Fatal("once released, the oldest beyond the five kept is pruned")
+	}
+}
+
+// With launcherctl, which owns the interface, a restore stops and starts it through launcherctl, never xovi's scripts directly.
+func TestInterfaceScriptsGoThroughLauncherctlWhenInstalled(t *testing.T) {
+	stop, start := StopModsScript(), StartScript()
+	for _, want := range []string{"[ -x " + Launcherctl + " ]", Launcherctl + " stop-launcher", "/share/launcherctl/none start", "else /home/root/xovi/stock"} {
+		if !strings.Contains(stop, want) {
+			t.Errorf("stop script lacks %q: %s", want, stop)
+		}
+	}
+	for _, want := range []string{Launcherctl + " restart-launcher", "else /home/root/xovi/start"} {
+		if !strings.Contains(start, want) {
+			t.Errorf("start script lacks %q: %s", want, start)
+		}
+	}
+}
+
+// apk can exit with an error for an unrelated package's script; when the mods match the snapshot all the same, the restore succeeded.
+func TestRestoreJudgesByTheResultWhenApkReportsAnError(t *testing.T) {
+	f := newFakeTablet(t)
+	s := f.store()
+	snap, _ := s.Create(context.Background(), "manual", nil)
+	f.failRun = func(cmd string) bool { return strings.HasSuffix(cmd, "--no-logfile add") }
+	notes, err := s.Restore(context.Background(), snap, false, nil)
+	if err != nil {
+		t.Fatalf("err = %v, want success: the mods match the snapshot", err)
+	}
+	if len(notes) != 1 || !strings.Contains(notes[0], "the mods match the snapshot") {
+		t.Fatalf("notes = %v", notes)
 	}
 }

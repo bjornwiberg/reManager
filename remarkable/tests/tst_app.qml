@@ -790,6 +790,17 @@ TestCase {
         tryCompare(findChild(root, "result-banner"), "visible", true)
     }
 
+    // With launcherctl and a launcher that replaces xochitl (oxide), automatic rollback cannot watch the interface: System says so.
+    function test_automaticRollbackWithAnotherLauncher() {
+        var root = start({ "Backend.SafetySettings": { autoRollback: true, usedMB: 9, limitMB: 537, neededMB: 179, mods: 34, freeMB: 45000, launcher: "oxide", watchable: false } })
+        var state = app(root)
+        click(root, "segment-system")
+        tryVerify(function() { return !!state.safetyStatus && state.safetyStatus.launcher === "oxide" }, 3000)
+        var row = findChild(root, "auto-rollback-detail")
+        verify(row.text.indexOf("Not available with the oxide launcher") === 0, row.text)
+        verify(!findChild(root, "auto-rollback").visible, "nothing to turn on or off")
+    }
+
     function test_systemShowsVeManagersVersion() {
         var root = start({ "SystemService.GetAppVersion": "1.2.0" })
         click(root, "segment-system")

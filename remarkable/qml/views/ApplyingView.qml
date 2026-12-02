@@ -56,7 +56,8 @@ Rectangle {
                 : view.result.safety && view.result.safety.health === "checking" ? "veManager watches the interface for 3 minutes. If it keeps crashing, your mods from before are put back by themselves."
                 : view.result.safety && view.result.safety.health === "rolling-back" ? (view.result.safety.message || "") + (view.app.applyStep ? " " + view.app.applyStep + "…" : "")
                 : view.app.safetyTitle(view.result) !== "" ? (view.result.safety.message || "")
-                : view.result.safety && view.result.safety.health === "healthy" ? "The interface works with these changes; this set is now your known good one." : ""
+                : view.result.safety && view.result.safety.health === "healthy" ? "The interface works with these changes; this set is now your known good one."
+                : view.result.safety && view.result.safety.health === "not-watched" ? (view.result.safety.message || "") : ""
         }
     }
 

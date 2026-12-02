@@ -125,12 +125,12 @@ type appLoadBridge struct {
 	lastPath string
 	plans    *planRunner
 
-	mu         sync.Mutex
-	conns      map[*appload.Conn]int // frontends attached through each connection, from AppLoad's coordinator counts
-	running    map[string]*trackedOperation
+	mu      sync.Mutex
+	conns   map[*appload.Conn]int // frontends attached through each connection, from AppLoad's coordinator counts
+	running map[string]*trackedOperation
 	// finished remembers operations that ended, so output arriving just after an op:done does not start tracking them again (which
 	// kept the daemon waiting for an operation that would never finish).
-	finished map[string]time.Time
+	finished   map[string]time.Time
 	last       *trackedOperation
 	lastActive time.Time
 }

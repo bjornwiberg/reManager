@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -251,6 +252,13 @@ func runDaemon() error {
 			}
 			go func() {
 				defer conn.Close()
+				// A frontend connection that fails must not take the daemon, and an apply it runs, with it. Seen in the fake tablet's
+				// tests as a nil dereference while logging a relay error during a xochitl restart (also in 1.1.1); written with fmt, not log.
+				defer func() {
+					if r := recover(); r != nil {
+						fmt.Fprintf(os.Stderr, "vemanager: recovered in a frontend connection: %v\n%s\n", r, debug.Stack())
+					}
+				}()
 				terminated, err := bridge.serve(conn)
 				switch {
 				case terminated && bridge.operationsRunning() == 0:

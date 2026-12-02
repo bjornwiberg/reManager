@@ -322,6 +322,12 @@ func (f *fakeTablet) run(script string) string {
 	return string(out)
 }
 
+// tryRun is run without failing the test on a non-zero exit.
+func (f *fakeTablet) tryRun(script string) (string, error) {
+	out, err := exec.Command("docker", "exec", f.container, "bash", "-c", script).CombinedOutput()
+	return string(out), err
+}
+
 func (f *fakeTablet) setStepSeconds(seconds int) {
 	os.WriteFile(filepath.Join(f.dir, "step-seconds"), []byte(fmt.Sprint(seconds)), 0o644)
 }
@@ -468,7 +474,13 @@ func actionLabeled(request DialogRequest, label string) string {
 
 func vellumTablet(t *testing.T) (*fakeTablet, *testApp) {
 	t.Helper()
-	tablet := startFakeTablet(t, fakeTabletOptions{realVellum: true, osVersion: currentOSVersion, hashtabSeconds: 1})
+	return vellumTabletOn(t, currentOSVersion)
+}
+
+// vellumTabletOn is vellumTablet on another OS version.
+func vellumTabletOn(t *testing.T, osVersion string) (*fakeTablet, *testApp) {
+	t.Helper()
+	tablet := startFakeTablet(t, fakeTabletOptions{realVellum: true, osVersion: osVersion, hashtabSeconds: 1})
 	from := emitted.mark()
 	app := connectApp(t, tablet)
 	emitted.waitFor(t, from, time.Minute, "vellum:missing")

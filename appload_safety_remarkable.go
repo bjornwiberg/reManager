@@ -23,6 +23,7 @@ import (
 
 	"reManager/internal/httputil"
 	"reManager/internal/snapshot"
+	"reManager/internal/vellum"
 )
 
 // Safety: a known good set to go back to (docs/port/M7-snapshots.md). Before every apply the daemon takes a snapshot of the installed
@@ -162,12 +163,17 @@ type safetyStatus struct {
 	NeededMB int `json:"neededMB"`
 	Mods     int `json:"mods"`
 	FreeMB   int `json:"freeMB"`
+	// Launcher is launcherctl's current launcher ("" without launcherctl); Watchable is whether automatic rollback can watch it.
+	Launcher  string `json:"launcher"`
+	Watchable bool   `json:"watchable"`
 }
 
 func (s *safety) status() safetyStatus {
 	mb := func(n int64) int { return int((n + 1<<19) >> 20) }
 	u := s.store().Usage()
-	return safetyStatus{safetySettings: s.settings(), UsedMB: mb(u.Used), LimitMB: mb(u.Limit), NeededMB: mb(u.Needed), Mods: u.Mods, FreeMB: mb(freeSpace(s.dir))}
+	launcher := s.launcher(s.b.ctx)
+	return safetyStatus{safetySettings: s.settings(), UsedMB: mb(u.Used), LimitMB: mb(u.Limit), NeededMB: mb(u.Needed), Mods: u.Mods, FreeMB: mb(freeSpace(s.dir)),
+		Launcher: launcher, Watchable: watchable(launcher)}
 }
 
 // xochitlState is what systemd says about the interface.
@@ -194,6 +200,18 @@ func (s *safety) xochitl(ctx context.Context) xochitlState {
 		}
 	}
 	return st
+}
+
+// launcher is launcherctl's current launcher, or "" without launcherctl.
+func (s *safety) launcher(ctx context.Context) string {
+	out, _ := s.run(ctx, fmt.Sprintf("[ -x %[1]s ] && %[1]s current-launcher 2>/dev/null", snapshot.Launcherctl))
+	return vellum.ParseLauncherName(out)
+}
+
+// watchable reports whether the interface is xochitl, whose restarts the check counts: without launcherctl, or with its appload or
+// none (stock) launcher. Another launcher (oxide) replaces xochitl, and how healthy it is cannot be told from xochitl.
+func watchable(launcher string) bool {
+	return launcher == "" || launcher == vellum.StockLauncher || launcher == "appload"
 }
 
 // healthWindow is how long the interface is watched after an apply: twice its 60 s watchdog and some.
@@ -245,6 +263,9 @@ func (s *safety) before(planID string) (*planSafety, int) {
 	}
 	if !s.settings().AutoRollback {
 		result.Health = "off"
+	} else if launcher := s.launcher(s.b.ctx); !watchable(launcher) {
+		result.Health = "not-watched"
+		result.Message = "Automatic rollback watches xochitl, which the " + launcher + " launcher replaces. If something breaks, restore a snapshot in System › Safety, or over SSH."
 	}
 	return result, st.restarts
 }
@@ -284,7 +305,7 @@ func (s *safety) after(planID string, result *planSafety, baseline int, update f
 		err = errors.New("the interface still did not start with your previous mods")
 	}
 	// Last resort: the interface without mods, so the tablet stays usable.
-	s.run(ctx, "systemctl reset-failed xochitl 2>/dev/null; /home/root/xovi/stock")
+	s.run(ctx, snapshot.StopModsScript())
 	result.Health = "rollback-failed"
 	result.Message = reason + " Putting back your previous mods did not help (" + err.Error() + "), so the interface now runs without mods. Over SSH: " + snapshotCommand + " list, then restore one; or vellum del the mods you just added."
 	update()

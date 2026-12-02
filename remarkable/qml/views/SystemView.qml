@@ -180,8 +180,10 @@ Item {
             Rectangle { width: parent.width; height: Theme.px(1.5); color: Theme.ink }
             StatusRow {
                 title: "Automatic rollback"
-                detail: view.app.autoRollback ? "On: if the interface keeps crashing after changes, your previous mods are put back" : "Off"
-                actionText: view.app.autoRollback ? "Turn off" : "Turn on"
+                readonly property bool watchable: !view.app.safetyStatus || view.app.safetyStatus.watchable !== false
+                detail: !watchable ? "Not available with the " + view.app.safetyStatus.launcher + " launcher: it replaces xochitl, which veManager watches. Restore a snapshot by hand if something breaks."
+                    : view.app.autoRollback ? "On: if the interface keeps crashing after changes, your previous mods are put back" : "Off"
+                actionText: !watchable ? "" : view.app.autoRollback ? "Turn off" : "Turn on"
                 actionName: "auto-rollback"
                 onActed: view.app.setAutoRollback(!view.app.autoRollback)
             }
