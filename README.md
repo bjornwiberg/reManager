@@ -6,6 +6,19 @@ A manager for [Vellum](https://github.com/vellum-dev/vellum) mods that runs on t
 - Install: [docs/port/INSTALL.md](docs/port/INSTALL.md) · latest release: [appload-v1.2.0](https://github.com/bjornwiberg/veManager/releases/tag/appload-v1.2.0)
 - How to use it: [user guide](docs/port/USER-GUIDE.md) · how it works: [docs/port](docs/port/README.md)
 
+## Safety: snapshots, rollback and restore
+
+veManager keeps a known good set of mods to go back to:
+
+- **A snapshot before every change**: which mods are installed, at which exact versions, with their package files saved on the tablet, so going back works offline and even after Vellum has replaced a build.
+- **Automatic rollback**: after a change, veManager watches the interface for 3 minutes. If it keeps crashing, your previous mods are put back before the tablet reaches its limit of failed starts. Changes that work become your **★ known good** set.
+- **Restore any snapshot** from System › Safety: it shows what would change, saves your current mods first (**Before restoring**, so a restore can be undone), and restarts the interface once.
+- **Over SSH** when the interface does not come up: `/home/root/xovi/exthome/appload/vemanager/backend/entry snapshot restore known-good`.
+
+How it works and what it does not cover: [user guide, Snapshots and automatic rollback](docs/port/USER-GUIDE.md#snapshots-and-automatic-rollback).
+
+<img src="docs/port/screenshots/safety.png" width="260" alt="System › Safety: automatic rollback and the snapshots"> <img src="docs/port/screenshots/rollback-undone.png" width="260" alt="After a rollback: Changes undone, and why">
+
 ## Screenshots
 
 <table>
