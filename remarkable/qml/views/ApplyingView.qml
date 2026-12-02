@@ -112,6 +112,7 @@ Rectangle {
         Button { objectName: "applying-retry"; visible: !!view.result && view.result.outcome !== "succeeded" && view.app.planCount > 0; text: "Retry"; minHeight: 56; textSize: 18
             onClicked: view.app.apply() }
         Button { objectName: "applying-done"; visible: !!view.result; text: "Done"; primary: true; minHeight: 56; textSize: 18
-            onClicked: { view.app.dismissResult(); view.done() } }
+            // While the interface is checked, Done only closes this view: the banner shows the check until it ends (or its ✕ is tapped).
+            onClicked: { if (!view.app.checkingInterface) view.app.dismissResult(); view.done() } }
     }
 }

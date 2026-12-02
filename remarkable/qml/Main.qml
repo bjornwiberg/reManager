@@ -110,7 +110,8 @@ Rectangle {
             Label {
                 objectName: "result-detail"
                 size: 16; color: Theme.body; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap
-                text: !app.applyResult ? "" : app.applyResult.safety && app.applyResult.safety.message && app.safetyTitle(app.applyResult) !== "" ? app.applyResult.safety.message
+                text: !app.applyResult ? "" : app.checkingInterface ? app.checkTimeLeft()
+                    : app.applyResult.safety && app.applyResult.safety.message && app.safetyTitle(app.applyResult) !== "" ? app.applyResult.safety.message
                     : app.applyResult.outcome === "failed" ? app.applyResult.error
                     : app.applyResult.finishedAt ? "Finished " + new Date(app.applyResult.finishedAt).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
             }

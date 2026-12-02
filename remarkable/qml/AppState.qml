@@ -153,6 +153,19 @@ QtObject {
     }
     function markKnownGood(id) { call("Backend.MarkKnownGood", [id], function() { loadSafety() }) }
     function snapshotDiff(id, onResult) { call("Backend.SnapshotDiff", [id], onResult, function() { onResult(null) }) }
+    // The time, ticking while the interface is checked, so the banner can say how long is left (the backend watches for 3 minutes).
+    property double now: Date.now()
+    property Timer checkClock: Timer {
+        interval: 15000; repeat: true; running: app.checkingInterface
+        onTriggered: app.now = Date.now()
+        onRunningChanged: app.now = Date.now()
+    }
+    function checkTimeLeft() {
+        if (!checkingInterface || !applyResult.finishedAt) return ""
+        if (applyResult.safety.health === "rolling-back") return "Putting your previous mods back."
+        var left = Math.ceil((new Date(applyResult.finishedAt).getTime() + 3 * 60000 - now) / 60000)
+        return (left <= 1 ? "Less than a minute left." : "About " + left + " minutes left.") + " Apply waits until then."
+    }
     // What the result banner says about the check after the last changes; "" when there is nothing to say.
     function safetyTitle(result) {
         var h = result && result.safety ? result.safety.health : ""

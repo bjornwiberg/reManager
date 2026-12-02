@@ -787,6 +787,21 @@ TestCase {
         verify(findChild(root, "restore-progress").visible)
     }
 
+    // Done on the Applying view, while the interface is checked, closes it and leaves the banner saying so.
+    function test_doneLeavesTheCheckingBanner() {
+        var root = start({})
+        var state = app(root)
+        state.applyResult = { planId: "p", outcome: "succeeded", done: ["remove"], request: {}, safety: { health: "checking", snapshot: "s1" } }
+        root.overlay = "applying"
+        click(root, "applying-done")
+        tryCompare(root, "overlay", "")
+        tryCompare(findChild(root, "result-banner"), "visible", true)
+        compare(state.safetyTitle(state.applyResult), "Checking the interface after the changes")
+        state.applyResult = Object.assign({}, state.applyResult, { finishedAt: new Date(Date.now() - 60000).toISOString() })
+        state.now = Date.now()
+        compare(findChild(root, "result-detail").text, "About 2 minutes left. Apply waits until then.")
+    }
+
     // ✕ hides the banner while the interface is checked; the check's end brings it back only when the changes were undone.
     function test_dismissingTheCheckingBanner() {
         var root = start({})
