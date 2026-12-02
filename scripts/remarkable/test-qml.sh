@@ -5,6 +5,17 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 scripts/remarkable/gen-qml-lib.sh >/dev/null
+# The generated modules and the icon are committed, so the Vellum recipe builds with only Go and rcc (build-app.sh): they must match
+# their sources.
+if ! git diff --quiet -- remarkable/qml/lib || [ -n "$(git ls-files --others --exclude-standard remarkable/qml/lib)" ]; then
+	echo "test-qml: remarkable/qml/lib differs from frontend/src/lib; commit the regenerated modules" >&2
+	exit 1
+fi
+docker build -q -t vemanager-qml-test remarkable/tools >/dev/null
+if ! docker run --rm -v "$PWD/remarkable/app:/a:ro" vemanager-qml-test sh -c 'grep -v "^#" /a/icon.mvg > /tmp/i.mvg && magick -size 256x256 xc:white -draw @/tmp/i.mvg -colorspace Gray -depth 8 /tmp/icon.png && magick compare -metric AE /a/icon.png /tmp/icon.png null: 2>&1 | grep -q "^0 "'; then
+	echo "test-qml: remarkable/app/icon.png differs from icon.mvg; render it again (see icon.mvg)" >&2
+	exit 1
+fi
 
 # Constructs the tablet's Qt does not have, though the Qt here does. Its Qt is built without accessibility: an Accessible attached property
 # stops the file from loading ("Non-existent attached object", seen on a Paper Pro with OS 3.28, Qt 6.10.3).

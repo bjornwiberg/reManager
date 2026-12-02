@@ -1,5 +1,6 @@
-# veManager's icon: a package (Vellum's unit) with a V on its front, black on white for e-ink. ImageMagick draw commands, rendered to
-# icon.png by scripts/remarkable/package.sh (magick -size 256x256 xc:white -draw @icon.mvg).
+# veManager's icon: a package (Vellum's unit) with a V on its front, black on white for e-ink. ImageMagick draw commands; icon.png is
+# rendered from them and committed (test-qml.sh checks it matches): grep -v '^#' icon.mvg > i.mvg &&
+# magick -size 256x256 xc:white -draw @i.mvg -colorspace Gray -depth 8 icon.png
 stroke-linejoin round
 stroke-linecap round
 stroke-width 14
