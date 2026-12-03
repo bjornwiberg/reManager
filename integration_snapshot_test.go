@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"reManager/internal/executor"
 	"reManager/internal/vellum"
 )
 
@@ -210,13 +211,41 @@ func TestPortSnapshotWithLauncherctl(t *testing.T) {
 		t.Errorf("after the restore: %+v, want the appload launcher running with mods", status)
 	}
 
-	// A launcher that replaces xochitl: automatic rollback cannot watch it, and says so.
-	tablet.run("ln -sfn oxide /home/root/.vellum/share/launcherctl/current")
+	// A launcher that replaces xochitl and runs it with mods as its xovi app, as oxide does with oxide-xovi (oxide itself cannot run in
+	// the fake): automatic rollback watches that app through launcherctl, and a restore starts it again.
+	tablet.run(`cat > /home/root/.vellum/share/launcherctl/applauncher <<'LAUNCHER'
+#!/bin/bash
+case "$1" in
+is-active) [ -f /tmp/applauncher.on ] ;;
+is-enabled|enable|disable) ;;
+start) touch /tmp/applauncher.on ;;
+stop) rm -f /tmp/applauncher.on /tmp/xovi.app ;;
+apps) echo codes.eeems.fret; echo xovi ;;
+running) [ ! -f /tmp/xovi.app ] || echo xovi ;;
+launch) [ "$2" != xovi ] || { touch /tmp/xovi.app; echo launch >> /tmp/xovi.calls; } ;;
+close) rm -f /tmp/xovi.app; echo close >> /tmp/xovi.calls ;;
+*) exit 1 ;;
+esac
+LAUNCHER
+chmod 755 /home/root/.vellum/share/launcherctl/applauncher && /home/root/.vellum/bin/launcherctl switch-launcher applauncher --start`)
+	addSomePlainMod(t, tablet, app)
+	if out := tablet.run(snapshotCmd + "restore " + id + " 2>&1"); !strings.Contains(out, "Restored") {
+		t.Fatalf("snapshot restore with the app launcher:\n%s", out)
+	}
+	if calls := tablet.run("cat /tmp/xovi.calls 2>/dev/null; ls /tmp/xovi.app 2>&1; true"); !strings.Contains(calls, "launch") || strings.Contains(calls, "No such file") {
+		t.Errorf("after a restore with a launcher that runs mods as its xovi app: %q, want the xovi app started through launcherctl", calls)
+	}
 	f := startBackendInXochitl(t, tablet)
 	f.send(-2, "1")
 	f.event(30*time.Second, portEventHello, nil)
 	status := f.call(10*time.Second, "Backend.SafetySettings")
-	if !strings.Contains(string(status), `"launcher":"oxide"`) || !strings.Contains(string(status), `"watchable":false`) {
-		t.Errorf("safety status with oxide: %s", status)
+	if !strings.Contains(string(status), `"launcher":"applauncher"`) || !strings.Contains(string(status), `"watchable":true`) {
+		t.Errorf("safety status with a launcher that runs the xovi app: %s", status)
 	}
+	// Restart interface (System) restarts only the xovi app, through launcherctl.
+	tablet.run("rm -f /tmp/xovi.calls; sh -c " + executor.QuoteArg(executor.RestartXochitlKeepingMods))
+	if calls := tablet.run("cat /tmp/xovi.calls 2>/dev/null; ls /tmp/xovi.app 2>&1; true"); !strings.Contains(calls, "close\nlaunch") || strings.Contains(calls, "No such file") {
+		t.Errorf("restart with the xovi app: %q, want it closed and launched through launcherctl", calls)
+	}
+
 }

@@ -181,7 +181,7 @@ Item {
             StatusRow {
                 title: "Automatic rollback"
                 readonly property bool watchable: !view.app.safetyStatus || view.app.safetyStatus.watchable !== false
-                detail: !watchable ? "Not available with the " + view.app.safetyStatus.launcher + " launcher: it replaces xochitl, which veManager watches. Restore a snapshot by hand if something breaks."
+                detail: !watchable ? "Not available with the " + view.app.safetyStatus.launcher + " launcher: it runs no mods (no xovi app), so there is nothing to watch. Restore a snapshot by hand if something breaks."
                     : view.app.autoRollback ? "On: if the interface keeps crashing after changes, your previous mods are put back" : "Off"
                 actionText: !watchable ? "" : view.app.autoRollback ? "Turn off" : "Turn on"
                 actionName: "auto-rollback"

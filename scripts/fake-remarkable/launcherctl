@@ -60,6 +60,15 @@ case "$1" in
   start-launcher) start_launcher ;;
   stop-launcher) stop_launcher ;;
   restart-launcher) stop_launcher; start_launcher ;;
+  # As launcherctl: app commands go to the active launchers.
+  list-apps) for launcher in $(active_launchers); do "$share/$launcher" apps; done ;;
+  list-running-apps) for launcher in $(active_launchers); do "$share/$launcher" running; done ;;
+  start-app|stop-app)
+    method=launch; [ "$1" = stop-app ] && method=close
+    for launcher in $(active_launchers); do
+      "$share/$launcher" apps | grep -qx "$2" || { echo "Error: Unknown application: $2" >&2; exit 1; }
+      "$share/$launcher" "$method" "$2"
+    done ;;
   status)
     echo "Launcher: $(current_launcher)"
     active=$(active_launchers)

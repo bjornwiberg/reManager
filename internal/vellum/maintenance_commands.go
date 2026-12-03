@@ -10,7 +10,7 @@ var maintenanceCommands = map[string][]MaintenanceCommand{
 			Label:            "Start with mods",
 			ProgressLabel:    "Starting with mods",
 			Description:      "Start or restart xovi",
-			Command:          executor.WithXochitlStartReset("/home/root/xovi/start"),
+			Command:          executor.WithXochitlStartReset(executor.StartWithMods),
 			RequiresTerminal: true,
 		},
 		{
@@ -18,7 +18,7 @@ var maintenanceCommands = map[string][]MaintenanceCommand{
 			Label:            "Start without mods",
 			ProgressLabel:    "Starting without mods",
 			Description:      "Restart the reMarkable UI without mods",
-			Command:          executor.WithXochitlStartReset("/home/root/xovi/stock"),
+			Command:          executor.WithXochitlStartReset(executor.StartWithoutMods),
 			RequiresTerminal: true,
 		},
 		{

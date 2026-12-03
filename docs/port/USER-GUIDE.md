@@ -153,10 +153,11 @@ When the interface stays up instead, the changes are kept and that set becomes y
 
 <img src="screenshots/rollback-healthy.png" width="200" alt="The interface works with the changes; this set is now the known good one">
 
-**With launcherctl** (installed with `launcherctl-appload` or `launcherctl-oxide`), launcherctl decides which launcher runs the interface, and veManager goes through it: a restore stops and restarts the interface with `launcherctl stop-launcher` and `restart-launcher`, never xovi's scripts directly, so your chosen launcher stays in charge.
+**With launcherctl** (installed with `launcherctl-appload` or `launcherctl-oxide`), launcherctl decides which launcher runs the interface, and veManager goes through it for every start, stop and restart (a restore, a rollback, System › Restart), never xovi's scripts directly, so your chosen launcher stays in charge. How the check after changes watches the interface follows what launcherctl reports, not the launcher's name:
 
-- **AppLoad or no launcher** (`appload`, `none`): everything above works, automatic rollback included. veManager's rollback acts after two crashes, before launcherctl's own failure handler would switch to stock xochitl.
-- **A launcher that replaces xochitl, such as oxide**: automatic rollback is not available, because veManager watches xochitl and cannot tell whether another launcher is healthy; System › Safety says so. Snapshots are still taken before changes, and restoring them (in veManager or over SSH) works through launcherctl.
+- **A launcher that is xochitl itself** (`appload`, `none`): veManager counts xochitl's crashes, as without launcherctl. Its rollback acts after two crashes, before launcherctl's own failure handler would switch to stock xochitl.
+- **A launcher that runs xochitl with mods as an app** (oxide with `oxide-xovi`, whose app is called `xovi`, or any other launcher that lists a `xovi` app): veManager restarts that app with `launcherctl stop-app xovi` and `start-app xovi` so the changes load, then checks `launcherctl list-running-apps` for 3 minutes. Such a launcher does not restart an app that stops, so veManager starts it once more; if it stops again, the changes are undone. A restore starts the app again after restarting the launcher. (Closing the xovi app twice yourself within those 3 minutes looks the same.)
+- **A launcher that runs no mods** (no `xovi` app): there is nothing to watch, and System › Safety says so. Snapshots and restoring them still work.
 
 What it does not cover: settings and files mods write after they are installed, changes made outside Vellum, and a mod that breaks part of the interface without crashing it. Restore by hand for those.
 

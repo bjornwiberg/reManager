@@ -17,6 +17,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reManager/internal/executor"
 	"slices"
 	"sort"
 	"strings"
@@ -61,25 +62,14 @@ func Tablet(dir string, run Runner, download Downloader) Config {
 	}
 }
 
-// Launcherctl is oxide's launcher switch, which Vellum installs with launcherctl-appload or launcherctl-oxide. When it is there, it
-// owns starting and stopping the interface, so veManager goes through it rather than xovi's scripts.
-const (
-	Launcherctl   = "/home/root/.vellum/bin/launcherctl"
-	launcherShare = "/home/root/.vellum/share/launcherctl"
-)
+// Launcherctl is oxide's launcher switch: when it is there, it owns starting and stopping the interface (executor.Launcherctl).
+const Launcherctl = executor.Launcherctl
 
-// StopModsScript starts the interface without mods, so a broken mod cannot crash it: with launcherctl, the current launcher is stopped
-// and stock xochitl started (what launcherctl's own failure handler does), without it xovi's stock script.
-func StopModsScript() string {
-	return fmt.Sprintf("systemctl reset-failed xochitl 2>/dev/null; if [ -x %[1]s ]; then %[1]s stop-launcher; %[2]s/none start; else /home/root/xovi/stock; fi",
-		Launcherctl, launcherShare)
-}
+// StopModsScript starts the interface without mods, so a broken mod cannot crash it (executor.StartWithoutMods).
+func StopModsScript() string { return executor.WithXochitlStartReset(executor.StartWithoutMods) }
 
-// StartScript (re)starts the interface as the tablet is set up: with launcherctl, the launcher it has chosen (restart-launcher also
-// stops stock xochitl started by StopModsScript), without it xochitl with mods through xovi's start script.
-func StartScript() string {
-	return fmt.Sprintf("systemctl reset-failed xochitl 2>/dev/null; if [ -x %[1]s ]; then %[1]s restart-launcher; else /home/root/xovi/start; fi", Launcherctl)
-}
+// StartScript (re)starts the interface as the tablet is set up, with mods (executor.RestartWithMods).
+func StartScript() string { return executor.WithXochitlStartReset(executor.RestartWithMods) }
 
 // DefaultLimit is the store's default size limit.
 const DefaultLimit = 500 << 20

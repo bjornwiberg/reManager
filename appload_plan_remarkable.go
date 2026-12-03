@@ -221,9 +221,9 @@ func (p *planRunner) run(id string, req planRequest) {
 	done.StartedAt = p.current.StartedAt
 	p.mu.Unlock()
 
-	baseline := 0
+	baseline, mode := 0, watchXochitl
 	if p.b.safety != nil {
-		done.Safety, baseline = p.b.safety.before(id)
+		done.Safety, mode, baseline = p.b.safety.before(id)
 	}
 
 	for _, phase := range p.phases(req) {
@@ -286,7 +286,7 @@ func (p *planRunner) run(id string, req planRequest) {
 	log.Printf("plan %s %s", id, done.Outcome)
 	if check {
 		go func() {
-			p.b.safety.after(id, done.Safety, baseline, func() {
+			p.b.safety.after(id, done.Safety, mode, baseline, func() {
 				p.mu.Lock()
 				copied := done
 				safetyCopy := *done.Safety

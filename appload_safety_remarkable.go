@@ -21,6 +21,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"golang.org/x/sys/unix"
 
+	"reManager/internal/executor"
 	"reManager/internal/httputil"
 	"reManager/internal/snapshot"
 	"reManager/internal/vellum"
@@ -163,7 +164,8 @@ type safetyStatus struct {
 	NeededMB int `json:"neededMB"`
 	Mods     int `json:"mods"`
 	FreeMB   int `json:"freeMB"`
-	// Launcher is launcherctl's current launcher ("" without launcherctl); Watchable is whether automatic rollback can watch it.
+	// Launcher is launcherctl's current launcher ("" without launcherctl); Watchable is whether automatic rollback can watch it (false
+	// only for a launcher that runs no mods).
 	Launcher  string `json:"launcher"`
 	Watchable bool   `json:"watchable"`
 }
@@ -173,7 +175,7 @@ func (s *safety) status() safetyStatus {
 	u := s.store().Usage()
 	launcher := s.launcher(s.b.ctx)
 	return safetyStatus{safetySettings: s.settings(), UsedMB: mb(u.Used), LimitMB: mb(u.Limit), NeededMB: mb(u.Needed), Mods: u.Mods, FreeMB: mb(freeSpace(s.dir)),
-		Launcher: launcher, Watchable: watchable(launcher)}
+		Launcher: launcher, Watchable: s.watchMode(s.b.ctx) != watchNone}
 }
 
 // xochitlState is what systemd says about the interface.
@@ -208,10 +210,48 @@ func (s *safety) launcher(ctx context.Context) string {
 	return vellum.ParseLauncherName(out)
 }
 
-// watchable reports whether the interface is xochitl, whose restarts the check counts: without launcherctl, or with its appload or
-// none (stock) launcher. Another launcher (oxide) replaces xochitl, and how healthy it is cannot be told from xochitl.
-func watchable(launcher string) bool {
-	return launcher == "" || launcher == vellum.StockLauncher || launcher == "appload"
+// watchMode is how the check after an apply tells whether the interface with mods is healthy.
+type watchMode string
+
+const (
+	// watchXochitl counts xochitl.service's restarts: without launcherctl, or with a launcher that is xochitl itself (appload, none).
+	watchXochitl watchMode = "xochitl"
+	// watchXoviApp asks launcherctl whether the xovi app is running: a launcher that replaces xochitl and runs it with mods as an app
+	// (oxide, with oxide-xovi), or any other launcher that lists one.
+	watchXoviApp watchMode = "xovi-app"
+	// watchNone: the launcher neither is xochitl nor runs the xovi app, so no mods load under it and there is nothing to watch.
+	watchNone watchMode = ""
+)
+
+// watchModeFor decides from what launcherctl reports, not from launcher names: a launcher listing the xovi app runs mods through it;
+// otherwise mods run in xochitl.service, if that is the interface at all.
+func (s *safety) watchMode(ctx context.Context) watchMode {
+	out, err := s.run(ctx, fmt.Sprintf("[ -x %[1]s ] || exit 3; %[1]s list-apps 2>/dev/null; true", snapshot.Launcherctl))
+	if err != nil {
+		return watchXochitl // no launcherctl
+	}
+	if hasLine(out, executor.XoviApp) {
+		return watchXoviApp
+	}
+	if st := s.xochitl(ctx); st.known && st.active {
+		return watchXochitl
+	}
+	return watchNone
+}
+
+func hasLine(out, want string) bool {
+	for _, line := range strings.Split(out, "\n") {
+		if strings.TrimSpace(line) == want {
+			return true
+		}
+	}
+	return false
+}
+
+// xoviAppRunning reports whether the launcher lists the xovi app as running.
+func (s *safety) xoviAppRunning(ctx context.Context) bool {
+	out, _ := s.run(ctx, snapshot.Launcherctl+" list-running-apps 2>/dev/null")
+	return hasLine(out, executor.XoviApp)
 }
 
 // healthWindow is how long the interface is watched after an apply: twice its 60 s watchdog and some.
@@ -222,9 +262,17 @@ func healthWindow() time.Duration {
 	return 3 * time.Minute
 }
 
-// broken watches the interface for the window and reports why it is broken, or "" when it stayed up. baseline is NRestarts from before
-// the changes: systemd counts only its own restarts (crashes, watchdog), not the starts the changes asked for.
-func (s *safety) broken(ctx context.Context, baseline int) string {
+// broken watches the interface for the window and reports why it is broken, or "" when it stayed up.
+func (s *safety) broken(ctx context.Context, mode watchMode, baseline int) string {
+	if mode == watchXoviApp {
+		return s.xoviAppBroken(ctx)
+	}
+	return s.xochitlBroken(ctx, baseline)
+}
+
+// xochitlBroken counts xochitl.service's restarts. baseline is NRestarts from before the changes: systemd counts only its own restarts
+// (crashes, watchdog), not the starts the changes asked for.
+func (s *safety) xochitlBroken(ctx context.Context, baseline int) string {
 	deadline := time.Now().Add(healthWindow())
 	for {
 		st := s.xochitl(ctx)
@@ -245,17 +293,49 @@ func (s *safety) broken(ctx context.Context, baseline int) string {
 	}
 }
 
+// xoviAppPoll is how often the xovi app is looked for; launcherctl asks the launcher each time, so less often than systemd.
+var xoviAppPoll = 2 * time.Second
+
+// xoviAppBroken restarts the xovi app through launcherctl, so the changes load, and watches it: a launcher such as oxide does not
+// restart an app that crashed, so the check starts it again once, and a second stop means the changes broke it.
+func (s *safety) xoviAppBroken(ctx context.Context) string {
+	s.run(ctx, executor.WithXochitlStartReset(executor.RestartXochitlKeepingMods))
+	deadline := time.Now().Add(healthWindow())
+	stops := 0
+	for {
+		if !s.xoviAppRunning(ctx) {
+			stops++
+			if stops >= 2 {
+				return fmt.Sprintf("The interface (the %s app) stopped %d times after the changes.", executor.XoviApp, stops)
+			}
+			s.run(ctx, executor.StartXoviApp)
+			if !s.xoviAppRunning(ctx) {
+				return fmt.Sprintf("The interface (the %s app) did not start after the changes.", executor.XoviApp)
+			}
+		}
+		if time.Now().After(deadline) {
+			return ""
+		}
+		select {
+		case <-ctx.Done():
+			return ""
+		case <-time.After(xoviAppPoll):
+		}
+	}
+}
+
 // before takes the pre-apply snapshot and notes the interface's restart count. It never stops the plan: without a snapshot the plan
 // runs as before, and its result says there was none.
-func (s *safety) before(planID string) (*planSafety, int) {
+func (s *safety) before(planID string) (*planSafety, watchMode, int) {
 	st := s.xochitl(s.b.ctx)
+	mode := s.watchMode(s.b.ctx)
 	s.b.DispatchWailsEvent(&application.CustomEvent{Name: eventSnapshotProgress, Data: map[string]string{"job": planID, "step": "Saving your current mods"}})
 	snap, err := s.store().Create(s.b.ctx, "pre-apply", func(step string) {
 		s.b.DispatchWailsEvent(&application.CustomEvent{Name: eventSnapshotProgress, Data: map[string]string{"job": planID, "step": step}})
 	})
 	if err != nil {
 		log.Printf("plan %s: no snapshot: %v", planID, err)
-		return &planSafety{Health: "none", Message: "No snapshot could be taken first: " + err.Error()}, st.restarts
+		return &planSafety{Health: "none", Message: "No snapshot could be taken first: " + err.Error()}, mode, st.restarts
 	}
 	result := &planSafety{Snapshot: snap.ID, Health: "checking"}
 	if len(snap.Unsaved) > 0 {
@@ -263,17 +343,17 @@ func (s *safety) before(planID string) (*planSafety, int) {
 	}
 	if !s.settings().AutoRollback {
 		result.Health = "off"
-	} else if launcher := s.launcher(s.b.ctx); !watchable(launcher) {
+	} else if mode == watchNone {
 		result.Health = "not-watched"
-		result.Message = "Automatic rollback watches xochitl, which the " + launcher + " launcher replaces. If something breaks, restore a snapshot in System › Safety, or over SSH."
+		result.Message = "The " + s.launcher(s.b.ctx) + " launcher runs no mods (no " + executor.XoviApp + " app), so there is nothing to watch. If something breaks, restore a snapshot in System › Safety, or over SSH."
 	}
-	return result, st.restarts
+	return result, mode, st.restarts
 }
 
 // after watches the interface and rolls back if the changes broke it. update reports each step (plan:safety).
-func (s *safety) after(planID string, result *planSafety, baseline int, update func()) {
+func (s *safety) after(planID string, result *planSafety, mode watchMode, baseline int, update func()) {
 	ctx := s.b.ctx
-	reason := s.broken(ctx, baseline)
+	reason := s.broken(ctx, mode, baseline)
 	if reason == "" {
 		result.Health = "healthy"
 		update()
@@ -296,7 +376,7 @@ func (s *safety) after(planID string, result *planSafety, baseline int, update f
 	result.Notes = append(result.Notes, notes...)
 	if err == nil {
 		after := s.xochitl(ctx)
-		if s.broken(ctx, after.restarts) == "" {
+		if s.broken(ctx, mode, after.restarts) == "" {
 			result.Health = "rolled-back"
 			result.Message = reason + " veManager put back your mods as they were before (snapshot of " + snap.Created.Local().Format("15:04") + ")."
 			update()
