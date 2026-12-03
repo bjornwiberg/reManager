@@ -4,7 +4,7 @@
 # scripts/update-checksums.sh once the tag exists.
 maintainer="Björn Wiberg <b@bjrn.nu>"
 pkgname=vemanager
-pkgver=1.2.1
+pkgver=1.2.2
 pkgrel=0
 upstream_author="bjornwiberg"
 category="apps"
@@ -54,5 +54,5 @@ postdeinstall() {
 }
 
 sha512sums="
-352ff1dac261751db2407c712d0e724552b4fdd519b6d218cfb709dd5c6b32e6d846d24c141ff1c3ad0e94539cce05429d792d8255de6ec3629e92d334c193f4  veManager-1.2.1.tar.gz
+SKIP  veManager-1.2.2.tar.gz
 "

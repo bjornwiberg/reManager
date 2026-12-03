@@ -3,7 +3,7 @@
 
 A manager for [Vellum](https://github.com/vellum-dev/vellum) mods that runs on the reMarkable itself, as an [AppLoad](https://github.com/asivery/rm-appload) app: browse, install, remove and upgrade mods without a computer or phone.
 
-- Install: [docs/port/INSTALL.md](docs/port/INSTALL.md) · latest release: [appload-v1.2.1](https://github.com/bjornwiberg/veManager/releases/tag/appload-v1.2.1)
+- Install: [docs/port/INSTALL.md](docs/port/INSTALL.md) · latest release: [appload-v1.2.2](https://github.com/bjornwiberg/veManager/releases/tag/appload-v1.2.2)
 - How to use it: [user guide](docs/port/USER-GUIDE.md) · how it works: [docs/port](docs/port/README.md)
 
 ## Safety: snapshots, rollback and restore
