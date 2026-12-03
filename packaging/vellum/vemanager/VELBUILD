@@ -54,5 +54,5 @@ postdeinstall() {
 }
 
 sha512sums="
-SKIP  veManager-$pkgver.tar.gz
+352ff1dac261751db2407c712d0e724552b4fdd519b6d218cfb709dd5c6b32e6d846d24c141ff1c3ad0e94539cce05429d792d8255de6ec3629e92d334c193f4  veManager-1.2.1.tar.gz
 "
