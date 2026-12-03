@@ -1,9 +1,8 @@
 package main
 
 import (
+	"reManager/internal/remote"
 	"sync"
-
-	"golang.org/x/crypto/ssh"
 )
 
 type installSession struct {
@@ -14,7 +13,7 @@ type installSession struct {
 
 	mu       sync.Mutex
 	connLost bool
-	resume   chan *ssh.Client
+	resume   chan remote.Client
 }
 
 func (c *core) beginInstall() bool {

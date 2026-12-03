@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pkg/sftp"
 	"gopkg.in/ini.v1"
 
 	"reManager/internal/debug"
 	"reManager/internal/executor"
+	"reManager/internal/remote"
 )
 
 type ConfigService struct {
@@ -28,7 +28,7 @@ type BackupInfo struct {
 }
 
 func (s *ConfigService) ReadConfigFile() (string, error) {
-	sftpClient, err := s.getSFTPClient()
+	sftpClient, err := s.getFiles()
 	if err != nil {
 		return "", err
 	}
@@ -60,7 +60,7 @@ func (s *ConfigService) writeConfigFile(content string) error {
 		return fmt.Errorf("invalid INI syntax: %w", err)
 	}
 
-	sftpClient, err := s.getSFTPClient()
+	sftpClient, err := s.getFiles()
 	if err != nil {
 		return err
 	}
@@ -70,7 +70,7 @@ func (s *ConfigService) writeConfigFile(content string) error {
 }
 
 // The live file stays in place until the rename replaces it, because a tablet left without xochitl.conf loses its developer password and Wi-Fi networks.
-func replaceXochitlConf(sftpClient *sftp.Client, configPath string, content []byte) error {
+func replaceXochitlConf(sftpClient remote.FS, configPath string, content []byte) error {
 	writer, err := openRemoteFileForReplace(sftpClient, configPath)
 	if err != nil {
 		return fmt.Errorf("failed to create temp file: %w", err)
@@ -96,7 +96,7 @@ func (s *ConfigService) BackupConfigFile(opID string) {
 }
 
 func (s *ConfigService) backupConfigFile() (string, error) {
-	sftpClient, err := s.getSFTPClient()
+	sftpClient, err := s.getFiles()
 	if err != nil {
 		return "", err
 	}
@@ -132,7 +132,7 @@ func (s *ConfigService) backupConfigFile() (string, error) {
 }
 
 func (s *ConfigService) ListConfigBackups() ([]BackupInfo, error) {
-	sftpClient, err := s.getSFTPClient()
+	sftpClient, err := s.getFiles()
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +175,7 @@ func (s *ConfigService) restoreConfigBackup(backupName string) error {
 		return fmt.Errorf("invalid backup name")
 	}
 
-	sftpClient, err := s.getSFTPClient()
+	sftpClient, err := s.getFiles()
 	if err != nil {
 		debug.Println("RestoreConfigBackup: failed to create SFTP client:", err)
 		return err
@@ -265,7 +265,7 @@ func (s *ConfigService) IsSleepScreenSupported() (bool, error) {
 }
 
 func (s *ConfigService) GetSleepScreen() (string, error) {
-	sftpClient, err := s.getSFTPClient()
+	sftpClient, err := s.getFiles()
 	if err != nil {
 		return "", err
 	}
@@ -302,7 +302,7 @@ func (s *ConfigService) ResetSleepScreen(opID string) {
 }
 
 func (s *ConfigService) resetSleepScreen() error {
-	sftpClient, err := s.getSFTPClient()
+	sftpClient, err := s.getFiles()
 	if err != nil {
 		return err
 	}
@@ -344,7 +344,7 @@ func (s *ConfigService) SetSleepScreen(opID, imagePath string) {
 }
 
 func (s *ConfigService) setSleepScreen(imagePath string) error {
-	sftpClient, err := s.getSFTPClient()
+	sftpClient, err := s.getFiles()
 	if err != nil {
 		return err
 	}

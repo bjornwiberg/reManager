@@ -19,7 +19,7 @@ import (
 )
 
 // The on-device backend end to end: the real cross-compiled backend/entry runs inside the fake tablet, started by appload-mock the way
-// AppLoad starts it, and the test plays the QML frontend over AppLoad messages. The backend connects to the tablet through localssh.
+// AppLoad starts it, and the test plays the QML frontend over AppLoad messages. The backend runs its commands on the tablet directly (internal/remote Local), as on a real one.
 
 var portBinaries struct {
 	once sync.Once

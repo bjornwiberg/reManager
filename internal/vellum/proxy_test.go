@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reManager/internal/remote"
 	"testing"
 
 	"github.com/pkg/sftp"
@@ -37,10 +38,10 @@ func TestWriteFileAtomicallyReplacesTheFileWhole(t *testing.T) {
 	client := localSFTPClient(t)
 	remotePath := filepath.ToSlash(filepath.Join(t.TempDir(), "cache", "APKINDEX.tar.gz"))
 
-	if err := writeFileAtomically(client, remotePath, []byte("old index")); err != nil {
+	if err := writeFileAtomically(remote.SFTP(client), remotePath, []byte("old index")); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeFileAtomically(client, remotePath, []byte("new index")); err != nil {
+	if err := writeFileAtomically(remote.SFTP(client), remotePath, []byte("new index")); err != nil {
 		t.Fatal(err)
 	}
 

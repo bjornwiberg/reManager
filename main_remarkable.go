@@ -6,7 +6,7 @@ package main
 // so it dies whenever xochitl restarts, which an install ends with. The work therefore happens in a daemon that leaves xochitl's cgroup:
 //
 //	entry <appload socket>   relay: starts the daemon if none runs, then passes messages both ways between AppLoad and the daemon
-//	entry --daemon           daemon: the services, connected to this tablet through internal/localssh, serving any number of relays
+//	entry --daemon           daemon: the services, running its commands on this tablet directly (internal/remote Local), serving any number of relays
 //
 // The daemon exits on AppLoad's terminate (the frontend closing) when no operation runs, or once it has had no frontend and no operation
 // for idleExit. Build with -tags server,remarkable so Wails needs no cgo (scripts/remarkable/build-backend.sh).

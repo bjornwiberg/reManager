@@ -12,6 +12,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	apperrors "reManager/internal/errors"
+	"reManager/internal/remote"
 )
 
 func TestIsRetryableError(t *testing.T) {
@@ -84,7 +85,7 @@ func TestHandshakeWithASilentPeerTimesOut(t *testing.T) {
 	connection.beginReconnect()
 	config := &ssh.ClientConfig{User: "root", HostKeyCallback: ssh.InsecureIgnoreHostKey()}
 	started := time.Now()
-	client, err := connection.dialWithContext(context.Background(), listener.Addr().String(), config)
+	client, err := connection.dialSSH(context.Background(), listener.Addr().String(), config)
 	if err == nil {
 		client.Close()
 		t.Fatal("handshake with a silent peer succeeded")
@@ -236,7 +237,8 @@ func hangingDevice(t *testing.T) (*ssh.Client, <-chan struct{}) {
 }
 
 func TestConnectionLossIsHandledWhileAStatusCommandWaitsOnTheLink(t *testing.T) {
-	client, commandStarted := hangingDevice(t)
+	sshClient, commandStarted := hangingDevice(t)
+	client := remote.NewSSH(sshClient)
 	s := newServices(&core{client: client})
 	s.connection.currentConn = &connTarget{host: "10.11.99.1:22"}
 	// A newer generation makes handleConnectionLost stop before it emits, which

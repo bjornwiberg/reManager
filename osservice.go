@@ -12,9 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pkg/sftp"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"golang.org/x/crypto/ssh"
 
 	"reManager/internal/commands"
 	"reManager/internal/debug"
@@ -22,11 +20,11 @@ import (
 	apperrors "reManager/internal/errors"
 	"reManager/internal/httputil"
 	"reManager/internal/logger"
+	"reManager/internal/remote"
 	"reManager/internal/swupdate"
 
 	rmdevice "github.com/rmitchellscott/remarkable-go/device"
 	rmexecutor "github.com/rmitchellscott/remarkable-go/executor"
-	rmfilesystem "github.com/rmitchellscott/remarkable-go/filesystem"
 	"github.com/rmitchellscott/remarkable-go/partition"
 	rmversion "github.com/rmitchellscott/remarkable-go/version"
 )
@@ -67,7 +65,7 @@ func (c *core) getConnectedDeviceType() rmdevice.Type {
 }
 
 // Counts holders so one finishing transfer does not remount root read-only under another; the count resets per connection, since a holder that outlives a disconnect cannot release it.
-func (c *core) makeFilesystemWritable(client *ssh.Client) error {
+func (c *core) makeFilesystemWritable(client remote.Client) error {
 	if !c.getConnectedDeviceType().IsPaperPro() {
 		return nil
 	}
@@ -92,7 +90,7 @@ func (c *core) makeFilesystemWritable(client *ssh.Client) error {
 	return nil
 }
 
-func (c *core) releaseWritableRoot(client *ssh.Client) error {
+func (c *core) releaseWritableRoot(client remote.Client) error {
 	c.writableRootMu.Lock()
 	defer c.writableRootMu.Unlock()
 
@@ -108,7 +106,7 @@ func (c *core) releaseWritableRoot(client *ssh.Client) error {
 	return c.restoreFilesystemWithRetry(client)
 }
 
-func (c *core) remountRootWritable(client *ssh.Client) error {
+func (c *core) remountRootWritable(client remote.Client) error {
 	session, err := client.NewSession()
 	if err != nil {
 		return fmt.Errorf("failed to create session: %w", err)
@@ -123,7 +121,7 @@ func (c *core) remountRootWritable(client *ssh.Client) error {
 	return nil
 }
 
-func (c *core) restoreFilesystem(client *ssh.Client) error {
+func (c *core) restoreFilesystem(client remote.Client) error {
 	if !c.getConnectedDeviceType().IsPaperPro() {
 		return nil
 	}
@@ -161,7 +159,7 @@ const (
 	restoreRetryDelay = 1 * time.Second
 )
 
-func (c *core) restoreFilesystemWithRetry(client *ssh.Client) error {
+func (c *core) restoreFilesystemWithRetry(client remote.Client) error {
 	var lastErr error
 
 	for attempt := 1; attempt <= restoreMaxRetries; attempt++ {
@@ -178,13 +176,13 @@ func (c *core) restoreFilesystemWithRetry(client *ssh.Client) error {
 	return lastErr
 }
 
-func (c *core) restoreFilesystemDeferred(client *ssh.Client) {
+func (c *core) restoreFilesystemDeferred(client remote.Client) {
 	if err := c.releaseWritableRoot(client); err != nil {
 		c.wails.Event.Emit(eventFilesystemRestoreError, FilesystemRestoreError{Message: err.Error()})
 	}
 }
 
-func (c *core) withWritableRoot(client *ssh.Client, path string, operation func() error) error {
+func (c *core) withWritableRoot(client remote.Client, path string, operation func() error) error {
 	if !isSystemPath(path) {
 		return operation()
 	}
@@ -247,13 +245,11 @@ func (s *OSService) getPartitionManager() (partition.Manager, func(), error) {
 		return nil, nil, fmt.Errorf("not connected")
 	}
 
-	exec := rmexecutor.NewSSH(client, rmexecutor.WithLogger(debug.SlogLogger()))
-	fs, err := rmfilesystem.NewSSH(client)
+	exec := deviceExecutorFor(client)
+	fs, release, err := deviceFSFor(client)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create filesystem client: %w", err)
 	}
-
-	release := func() { fs.Close() }
 	return partition.NewManager(exec, fs, rmdevice.Type(deviceType)), release, nil
 }
 
@@ -262,7 +258,7 @@ func (s *OSService) deviceExecutor() (rmexecutor.Executor, error) {
 	if client == nil {
 		return nil, fmt.Errorf("not connected")
 	}
-	return rmexecutor.NewSSH(client, rmexecutor.WithLogger(debug.SlogLogger())), nil
+	return deviceExecutorFor(client), nil
 }
 
 func (s *OSService) GetPartitionInfo() (*partition.SystemInfo, error) {
@@ -612,7 +608,7 @@ func (s *OSService) installOSVersion(op *Operation, version string) error {
 
 	op.OSInstallProgress(OSInstallUploading, 50.0, "Uploading to your reMarkable…")
 
-	sftpClient, err := sftp.NewClient(client)
+	sftpClient, err := newSFTP(client)
 	if err != nil {
 		return fmt.Errorf("SFTP error: %w", err)
 	}
@@ -710,7 +706,7 @@ func (s *OSService) removeRemoteFile(remotePath string) {
 	if client == nil {
 		return
 	}
-	sftpClient, err := sftp.NewClient(client)
+	sftpClient, err := newSFTP(client)
 	if err != nil {
 		debug.Printf("[DEBUG] removeRemoteFile %s: %v\n", remotePath, err)
 		return

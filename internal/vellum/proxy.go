@@ -15,11 +15,9 @@ import (
 	"path"
 	"strings"
 
-	"github.com/pkg/sftp"
-	"golang.org/x/crypto/ssh"
-
 	"reManager/internal/debug"
 	"reManager/internal/httputil"
+	"reManager/internal/remote"
 )
 
 const (
@@ -28,21 +26,21 @@ const (
 )
 
 type Proxy struct {
-	client    *Client
-	sshClient *ssh.Client
-	arch      string
+	client *Client
+	tablet remote.Client
+	arch   string
 }
 
-func NewProxy(client *Client, sshClient *ssh.Client, arch string) *Proxy {
+func NewProxy(client *Client, tablet remote.Client, arch string) *Proxy {
 	repoArch := arch
 	if arch == "arm32" {
 		repoArch = "armv7"
 	}
 
 	return &Proxy{
-		client:    client,
-		sshClient: sshClient,
-		arch:      repoArch,
+		client: client,
+		tablet: tablet,
+		arch:   repoArch,
 	}
 }
 
@@ -190,17 +188,18 @@ func (p *Proxy) proxyDownloadInternal(ctx context.Context, packages []string, on
 	return names, nil
 }
 
-// Each SFTP client is an sftp-server process on the reMarkable, so a run opens one and sends every file through it.
-func (p *Proxy) openSFTP() (*sftp.Client, error) {
-	sftpClient, err := sftp.NewClient(p.sshClient)
+// Over SSH each SFTP client is an sftp-server process on the reMarkable, so a run opens one and sends every file through it. On the
+// tablet itself the files are written directly.
+func (p *Proxy) openSFTP() (remote.FS, error) {
+	fs, err := p.tablet.Files()
 	if err != nil {
 		return nil, fmt.Errorf("failed to create SFTP client: %w", err)
 	}
-	return sftpClient, nil
+	return fs, nil
 }
 
 // apk may be reading the index or a cached package while this runs, so data goes to a temp name and replaces the file in one rename; an interrupted upload leaves the old file whole.
-func writeFileAtomically(sftpClient *sftp.Client, remotePath string, data []byte) error {
+func writeFileAtomically(sftpClient remote.FS, remotePath string, data []byte) error {
 	dir := path.Dir(remotePath)
 	if err := sftpClient.MkdirAll(dir); err != nil {
 		return fmt.Errorf("failed to create remote directory %s: %w", dir, err)

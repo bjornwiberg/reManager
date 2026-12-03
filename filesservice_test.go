@@ -7,6 +7,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"reManager/internal/executor"
+	"reManager/internal/remote"
 )
 
 func TestRestoreUIControlStartsAStoppedUI(t *testing.T) {
@@ -70,7 +71,7 @@ func TestIsSystemPath(t *testing.T) {
 }
 
 func TestWritableRootReleaseFromAnEndedConnectionIsIgnored(t *testing.T) {
-	endedClient, currentClient := &ssh.Client{}, &ssh.Client{}
+	endedClient, currentClient := remote.NewSSH(&ssh.Client{}), remote.NewSSH(&ssh.Client{})
 	c := &core{writableRootClient: currentClient, writableRootCount: 2}
 
 	if err := c.releaseWritableRoot(endedClient); err != nil {

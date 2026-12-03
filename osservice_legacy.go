@@ -13,11 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/crypto/ssh"
-
 	"reManager/internal/debug"
 	"reManager/internal/httputil"
 	"reManager/internal/logger"
+	"reManager/internal/remote"
 	"reManager/internal/swupdate"
 
 	rmdevice "github.com/rmitchellscott/remarkable-go/device"
@@ -117,12 +116,17 @@ func (s *OSService) installLegacyOSVersion(op *Operation, version string) error 
 	if client == nil {
 		return errNotConnected
 	}
+	// The image reaches the tablet through an SSH tunnel, so this exists only when another machine drives it.
+	sshClient := remote.SSHClient(client)
+	if sshClient == nil {
+		return errNeedsSSH
+	}
 
 	sess := &installSession{
 		deviceID: deviceID,
 		version:  version,
 		mode:     "legacy",
-		resume:   make(chan *ssh.Client, 1),
+		resume:   make(chan remote.Client, 1),
 	}
 	s.setInstallSession(sess)
 
@@ -158,7 +162,7 @@ func (s *OSService) installLegacyOSVersion(op *Operation, version string) error 
 	}
 
 	op.OSInstallProgress(OSInstallDownloading, 40, "Downloading to your reMarkable…")
-	lis, err := client.Listen("tcp", "127.0.0.1:0")
+	lis, err := sshClient.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return fmt.Errorf("device refused the update tunnel (sshd AllowTcpForwarding may be disabled): %w", err)
 	}
@@ -218,8 +222,8 @@ func (s *OSService) installLegacyOSVersion(op *Operation, version string) error 
 		lis.Close()
 	}()
 
-	exec := rmexecutor.NewSSH(client, rmexecutor.WithLogger(debug.SlogLogger()))
-	fs, err := rmfilesystem.NewSSH(client)
+	exec := rmexecutor.NewSSH(sshClient, rmexecutor.WithLogger(debug.SlogLogger()))
+	fs, err := rmfilesystem.NewSSH(sshClient)
 	if err != nil {
 		return fmt.Errorf("failed to open device filesystem: %w", err)
 	}
@@ -301,7 +305,7 @@ func (s *OSService) installLegacyOSVersion(op *Operation, version string) error 
 func (s *OSService) reconcileLegacyInstall(op *Operation, sess *installSession, restore func(), logResult func(string, string)) error {
 	op.OSInstallProgress(OSInstallInstalling, 95, "Connection lost during install. Reconnecting to check your reMarkable…")
 
-	var client *ssh.Client
+	var client remote.Client
 	select {
 	case client = <-sess.resume:
 	case <-s.ctx.Done():
@@ -311,7 +315,7 @@ func (s *OSService) reconcileLegacyInstall(op *Operation, sess *installSession, 
 		return errors.New("Lost contact with your reMarkable during the install. The standby slot may be incomplete, so reconnect and check it before switching partitions.")
 	}
 
-	exec := rmexecutor.NewSSH(client, rmexecutor.WithLogger(debug.SlogLogger()))
+	exec := deviceExecutorFor(client)
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	overall := time.After(10 * time.Minute)
@@ -336,7 +340,7 @@ func (s *OSService) reconcileLegacyInstall(op *Operation, sess *installSession, 
 		res, err := exec.Run(s.ctx, "update_engine_client", "-status")
 		if err != nil || res == nil {
 			if c := s.getClient(); c != nil {
-				exec = rmexecutor.NewSSH(c, rmexecutor.WithLogger(debug.SlogLogger()))
+				exec = deviceExecutorFor(c)
 			}
 			continue
 		}
@@ -472,12 +476,12 @@ func legacyPhase(op string, progress float64) (stage OSInstallStage, pct float64
 	}
 }
 
-func (s *OSService) restoreLegacyUpdateConf(client *ssh.Client) {
-	fs, err := rmfilesystem.NewSSH(client)
+func (s *OSService) restoreLegacyUpdateConf(client remote.Client) {
+	fs, release, err := deviceFSFor(client)
 	if err != nil {
 		return
 	}
-	defer fs.Close()
+	defer release()
 
 	conf, err := fs.ReadFile(updateConfPath)
 	if err != nil {

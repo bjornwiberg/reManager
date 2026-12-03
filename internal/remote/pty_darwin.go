@@ -1,6 +1,6 @@
 //go:build darwin
 
-package localssh
+package remote
 
 import (
 	"bytes"

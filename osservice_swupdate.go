@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"reManager/internal/debug"
-
 	rmexecutor "github.com/rmitchellscott/remarkable-go/executor"
 )
 
@@ -28,7 +26,7 @@ func (s *OSService) runSwupdateDetached(ctx context.Context, swuPath string, out
 		if c == nil {
 			return nil, false
 		}
-		return rmexecutor.NewSSH(c, rmexecutor.WithLogger(debug.SlogLogger())), true
+		return deviceExecutorFor(c), true
 	}
 
 	exec, ok := execNow()
@@ -129,7 +127,7 @@ func (s *OSService) appendUnitJournal(ctx context.Context, output io.Writer, inv
 	if c == nil {
 		return
 	}
-	exec := rmexecutor.NewSSH(c, rmexecutor.WithLogger(debug.SlogLogger()))
+	exec := deviceExecutorFor(c)
 	if res, err := exec.Run(ctx, "journalctl", "--no-pager", "-o", "cat",
 		"_SYSTEMD_INVOCATION_ID="+invocationID, "+", "INVOCATION_ID="+invocationID); err == nil && res != nil {
 		io.WriteString(output, res.Stdout)

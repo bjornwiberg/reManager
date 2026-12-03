@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"sync"
@@ -12,6 +11,7 @@ import (
 
 	"reManager/internal/debug"
 	"reManager/internal/executor"
+	"reManager/internal/remote"
 )
 
 const (
@@ -68,7 +68,7 @@ func (c *core) runCommandWithTimeout(cmd string, timeout time.Duration) (string,
 		return string(r.output), r.err
 	case <-time.After(timeout):
 		// Closing alone would leave the command running on the reMarkable.
-		session.Signal(ssh.SIGKILL)
+		session.Signal(remote.SIGKILL)
 		session.Close()
 		debug.Printf("[DEBUG] runCommand timed out after %s: %s\n", timeout, cmd[:min(50, len(cmd))])
 		return "", fmt.Errorf("command timed out after %s", timeout)
@@ -77,8 +77,7 @@ func (c *core) runCommandWithTimeout(cmd string, timeout time.Duration) (string,
 
 // A non-zero exit is the command's answer; any other error means no answer came back, so a status read from it would describe the link, not the tablet.
 func isTransportError(err error) bool {
-	var exitErr *ssh.ExitError
-	return err != nil && !errors.As(err, &exitErr)
+	return err != nil && !remote.IsExit(err)
 }
 
 func (c *core) runCommand(cmd string) (string, error) {
@@ -124,10 +123,14 @@ func (s *ShellService) StartShell(rows, cols int) error {
 		s.greetDemoShell()
 		return nil
 	}
-	client := s.client
+	connected := s.client != nil
 	s.mu.Unlock()
-	if client == nil {
+	if !connected {
 		return fmt.Errorf("not connected")
+	}
+	client := s.getSSH()
+	if client == nil {
+		return errNeedsSSH
 	}
 
 	s.sessionMu.Lock()

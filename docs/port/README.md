@@ -43,7 +43,7 @@ Rendered from the app's QML by Qt with recorded demo data (`scripts/remarkable/d
 | Milestone | State | Notes |
 |---|---|---|
 | [M0 Baseline](M0-baseline.md) | done | build, tests, flow command logs in [flows/](flows/README.md) |
-| [M1 Local execution](M1-local-execution.md) | done | in-process SSH server (`internal/localssh`); `core` and the services unchanged |
+| [M1 Local execution](M1-local-execution.md) | done; replaced in 1.2.2 | commands run as local processes and files are read directly (`internal/remote`); 1.0 to 1.2.1 used an in-process SSH server |
 | [M2 Headless backend](M2-backend.md) | done | AppLoad protocol (`internal/appload`), Wails bindings as the API, v1 allowlist |
 | [M3 Surviving restarts](M3-surviving-restarts.md) | done | relay and daemon, leaves xochitl's cgroup; operation and plan results kept on disk |
 | [M4 QML frontend](M4-frontend.md) | done | all ten mockup views; the backend applies plans and answers prompts nobody can |
@@ -55,11 +55,11 @@ Rendered from the app's QML by Qt with recorded demo data (`scripts/remarkable/d
 | Path | What |
 |---|---|
 | `main_remarkable.go`, `appload_*_remarkable.go` | the tablet's entry point, the bridge, plans |
-| `connectionservice_dial_remarkable.go` | routes `dialTablet` to localssh |
+| `connectionservice_dial_remarkable.go` | connects the services to this tablet directly (`remote.Local`), with no SSH |
 | `services.go` | the service wiring shared by both entry points (moved from `main.go`) |
 | `appload_watch_remarkable.go` | stalled operations, keep-awake only while something runs ([M5](M5-packaging.md#sleep-and-network-loss)) |
 | `appload_localinfo_remarkable.go` | `Backend.LocalPackageInfo`: an installed mod the catalog lacks, from `vellum info` |
-| `internal/localssh`, `internal/appload`, `internal/detach` | local SSH server, AppLoad framing, cgroup escape |
+| `internal/remote`, `internal/appload`, `internal/detach` | how the services reach the tablet (SSH, or local on the tablet), AppLoad framing, cgroup escape |
 | `remarkable/` | QML frontend, its tests and tools, AppLoad manifest |
 | `packaging/vellum/vemanager/VELBUILD` | the Vellum recipe |
 | `scripts/remarkable/` | build, package, test, screenshots |

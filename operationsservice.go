@@ -12,7 +12,6 @@ import (
 
 	rmdevice "github.com/rmitchellscott/remarkable-go/device"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"golang.org/x/crypto/ssh"
 
 	"reManager/internal/backup"
 	"reManager/internal/commands"
@@ -21,6 +20,7 @@ import (
 	apperrors "reManager/internal/errors"
 	"reManager/internal/executor"
 	"reManager/internal/installer"
+	"reManager/internal/remote"
 	"reManager/internal/vellum"
 )
 
@@ -404,14 +404,14 @@ func (c *core) outputToAllOperations(text string) {
 	}
 }
 
-func stopSession(session *ssh.Session, waited <-chan error, err *error) bool {
-	session.Signal(ssh.SIGTERM)
+func stopSession(session remote.Session, waited <-chan error, err *error) bool {
+	session.Signal(remote.SIGTERM)
 	select {
 	case *err = <-waited:
 		return true
 	case <-time.After(2 * time.Second):
 	}
-	session.Signal(ssh.SIGKILL)
+	session.Signal(remote.SIGKILL)
 	session.Close()
 	select {
 	case *err = <-waited:
@@ -459,11 +459,7 @@ func (c *core) runOperationCommand(op *Operation, script string, requiresPTY boo
 	defer session.Close()
 
 	if requiresPTY {
-		err = session.RequestPty("xterm-256color", 40, 120, ssh.TerminalModes{
-			ssh.ECHO:          1,
-			ssh.TTY_OP_ISPEED: 14400,
-			ssh.TTY_OP_OSPEED: 14400,
-		})
+		err = session.RequestPty("xterm-256color", 40, 120)
 		if err != nil {
 			return fmt.Errorf("could not open a terminal: %w", err)
 		}

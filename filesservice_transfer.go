@@ -14,9 +14,9 @@ import (
 
 	"github.com/pkg/sftp"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"golang.org/x/crypto/ssh"
 
 	apperrors "reManager/internal/errors"
+	"reManager/internal/remote"
 	"reManager/internal/storage"
 )
 
@@ -360,12 +360,12 @@ func (m *transferManager) run(job *transferJob) error {
 		}
 	}
 
-	sftpClient, err := sftp.NewClient(client)
+	sftpClient, err := newSFTP(client)
 	if err != nil && isTransferConnectionDead(err) {
 		go m.files.triggerConnectionCheck()
 		if replacement := m.files.awaitReconnectedClient(job.ctx, job.connGen, client); replacement != nil {
 			client = replacement
-			sftpClient, err = sftp.NewClient(client)
+			sftpClient, err = newSFTP(client)
 		}
 	}
 	if err != nil {
@@ -391,7 +391,7 @@ const reconnectedClientWait = 20 * time.Second
 
 // An automatic reconnect keeps the connection generation, so a changed
 // generation means the user disconnected or connected elsewhere.
-func (c *core) awaitReconnectedClient(ctx context.Context, gen uint64, dead *ssh.Client) *ssh.Client {
+func (c *core) awaitReconnectedClient(ctx context.Context, gen uint64, dead remote.Client) remote.Client {
 	deadline := time.NewTimer(reconnectedClientWait)
 	defer deadline.Stop()
 	poll := time.NewTicker(250 * time.Millisecond)
@@ -413,7 +413,7 @@ func (c *core) awaitReconnectedClient(ctx context.Context, gen uint64, dead *ssh
 	}
 }
 
-func (m *transferManager) runUpload(job *transferJob, client *ssh.Client, sftpClient *sftp.Client) error {
+func (m *transferManager) runUpload(job *transferJob, client remote.Client, sftpClient *sftp.Client) error {
 	if isSystemPath(job.remotePath) {
 		if err := m.files.makeFilesystemWritable(client); err != nil {
 			return fmt.Errorf("failed to prepare filesystem: %w", err)
@@ -493,7 +493,7 @@ func (m *transferManager) collectTree(job *transferJob, sftpClient *sftp.Client,
 	return nil
 }
 
-func (m *transferManager) uploadEntry(job *transferJob, client *ssh.Client, sftpClient *sftp.Client, entry treeEntry) {
+func (m *transferManager) uploadEntry(job *transferJob, client remote.Client, sftpClient *sftp.Client, entry treeEntry) {
 	if entry.isSymlink {
 		target, err := os.Readlink(entry.localPath)
 		if err != nil {
@@ -519,7 +519,7 @@ func (m *transferManager) uploadEntry(job *transferJob, client *ssh.Client, sftp
 }
 
 // uploadTree sends the files of a folder concurrently, which overlaps the per-file round trips that dominate a tree of small files.
-func (m *transferManager) uploadTree(job *transferJob, client *ssh.Client, sftpClient *sftp.Client, localPath, remotePath string) error {
+func (m *transferManager) uploadTree(job *transferJob, client remote.Client, sftpClient *sftp.Client, localPath, remotePath string) error {
 	var entries []treeEntry
 	if err := m.collectTree(job, sftpClient, localPath, remotePath, &entries); err != nil {
 		return err
@@ -537,7 +537,7 @@ func (m *transferManager) uploadTree(job *transferJob, client *ssh.Client, sftpC
 		if !m.channels.tryAcquire() {
 			break
 		}
-		extra, err := sftp.NewClient(client)
+		extra, err := newSFTP(client)
 		if err != nil {
 			m.channels.release()
 			break
@@ -577,7 +577,7 @@ func (m *transferManager) uploadTree(job *transferJob, client *ssh.Client, sftpC
 	return job.ctx.Err()
 }
 
-func (m *transferManager) uploadFile(job *transferJob, client *ssh.Client, sftpClient *sftp.Client, localPath, destPath string, size int64) error {
+func (m *transferManager) uploadFile(job *transferJob, client remote.Client, sftpClient *sftp.Client, localPath, destPath string, size int64) error {
 	if size >= splitThresholdBytes {
 		job.mu.Lock()
 		bytesBeforeSplit := job.bytesDone
@@ -606,7 +606,7 @@ func (m *transferManager) uploadFileSequential(job *transferJob, sftpClient *sft
 	}
 	defer localFile.Close()
 
-	writer, err := openRemoteFileForReplace(sftpClient, destPath)
+	writer, err := openRemoteFileForReplace(remote.SFTP(sftpClient), destPath)
 	if err != nil {
 		return err
 	}
@@ -640,7 +640,7 @@ func (m *transferManager) uploadFileSequential(job *transferJob, sftpClient *sft
 }
 
 // uploadFileSplit writes byte ranges over separate SSH channels, each of which carries its own flow-control window.
-func (m *transferManager) uploadFileSplit(job *transferJob, client *ssh.Client, sftpClient *sftp.Client, localPath, destPath string, size int64) error {
+func (m *transferManager) uploadFileSplit(job *transferJob, client remote.Client, sftpClient *sftp.Client, localPath, destPath string, size int64) error {
 	desired := m.channelsForLink(sftpClient)
 	if desired > perTransferSpareCap+1 {
 		desired = perTransferSpareCap + 1
@@ -649,7 +649,7 @@ func (m *transferManager) uploadFileSplit(job *transferJob, client *ssh.Client, 
 		return fmt.Errorf("splitting not worthwhile")
 	}
 
-	writer, err := openRemoteFileForReplace(sftpClient, destPath)
+	writer, err := openRemoteFileForReplace(remote.SFTP(sftpClient), destPath)
 	if err != nil {
 		return err
 	}
@@ -666,7 +666,7 @@ func (m *transferManager) uploadFileSplit(job *transferJob, client *ssh.Client, 
 		if !m.channels.tryAcquire() {
 			break
 		}
-		extra, err := sftp.NewClient(client)
+		extra, err := newSFTP(client)
 		if err != nil {
 			m.channels.release()
 			break

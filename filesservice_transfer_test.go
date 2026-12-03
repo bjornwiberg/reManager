@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"reManager/internal/remote"
 	"testing"
 	"time"
 
@@ -18,9 +19,9 @@ func TestTransferTreatsAnAbortedSocketAsADeadConnection(t *testing.T) {
 }
 
 func TestTransferWaitTakesTheReconnectedClient(t *testing.T) {
-	dead := &ssh.Client{}
+	dead := remote.NewSSH(&ssh.Client{})
 	c := &core{client: dead}
-	replacement := &ssh.Client{}
+	replacement := remote.NewSSH(&ssh.Client{})
 	go func() {
 		time.Sleep(300 * time.Millisecond)
 		c.mu.Lock()

@@ -18,6 +18,7 @@ import (
 	"reManager/internal/executor"
 	"reManager/internal/httputil"
 	"reManager/internal/installer"
+	"reManager/internal/remote"
 	"reManager/internal/vellum"
 
 	"reManager/internal/commands"
@@ -1583,7 +1584,11 @@ func (s *PackagesService) BootstrapVellum(opID string) {
 			return nil, fmt.Errorf("could not detect the reMarkable model: %w", err)
 		}
 
-		if err := vc.BootstrapOfflineWithPackages(op.ctx, sshClient, arch, op.Output); err != nil {
+		raw := remote.SSHClient(sshClient)
+		if raw == nil {
+			return nil, errNeedsSSH
+		}
+		if err := vc.BootstrapOfflineWithPackages(op.ctx, raw, arch, op.Output); err != nil {
 			return nil, err
 		}
 		s.recordVellumState(s.connGen.Load(), true, nil)

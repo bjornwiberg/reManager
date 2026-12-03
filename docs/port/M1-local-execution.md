@@ -1,5 +1,7 @@
 # M1: local execution on the tablet
 
+> **Replaced in 1.2.2.** The in-process SSH server below is gone. The services now reach the tablet through `internal/remote`: an SSH client from another machine, or, on the tablet, `remote.Local`, which runs each command as a local process (`/bin/sh -c`, its own process group, a pty on request, the same signal handling) and reads and writes files directly. Features that only exist when another machine drives the tablet (file transfer, the terminal, OS images, the download proxy) use SSH and answer "not available" on the tablet, where they are never offered. Vellum's review asked why an in-process SSH server was needed when the tablet already has SSH; it was not, only convenient for the port. What follows is the 1.0 design, kept for the record.
+
 ## Decision
 
 The handover planned a `LocalExecutor` behind `internal/executor.CommandExecutor`. M0 showed that interface only covers `internal/vellum` and `internal/installer`. Every service uses `*ssh.Client` and SFTP directly through `core` (see [M0-baseline.md](M0-baseline.md)).

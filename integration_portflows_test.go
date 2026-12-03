@@ -8,30 +8,21 @@ import (
 	"fmt"
 	"image"
 	"image/png"
-	"io"
-	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
 
-// Runs each v1 flow of the on-device port against the fake tablet over two transports:
-//   - sshd: the tablet's own sshd, as desktop and mobile reManager connect today.
-//   - localssh: internal/localssh running inside the fake tablet, as the on-device backend will (M1 acceptance).
-// With REMANAGER_PORT_FLOWS=<dir>, each flow also writes the commands the tablet received to <dir>/<flow>.log (sshd) and <dir>/localssh/<flow>.log,
-// the reference for what the AppLoad backend must do (docs/port/flows).
+// Runs each v1 flow of the on-device port against the fake tablet, driving it over its sshd. The backend as it runs on the tablet
+// (commands run locally, internal/remote's Local) is tested in integration_backend_test.go.
+// With REMANAGER_PORT_FLOWS=<dir>, each flow also writes the commands the tablet received to <dir>/<flow>.log, the reference for what
+// the AppLoad backend must do (docs/port/flows).
 
-const (
-	transportSSHD     = "sshd"
-	transportLocalSSH = "localssh"
-)
+const transportSSHD = "sshd"
 
-var portTransports = []string{transportSSHD, transportLocalSSH}
+var portTransports = []string{transportSSHD}
 
 func forEachTransport(t *testing.T, run func(t *testing.T, transport string)) {
 	requireDocker(t)
@@ -42,11 +33,7 @@ func forEachTransport(t *testing.T, run func(t *testing.T, transport string)) {
 
 func portTablet(t *testing.T, opts fakeTabletOptions, transport string) *fakeTablet {
 	t.Helper()
-	tablet := startFakeTablet(t, opts)
-	if transport == transportLocalSSH {
-		useLocalSSH(t, tablet)
-	}
-	return tablet
+	return startFakeTablet(t, opts)
 }
 
 // portVellumTablet is vellumTablet over either transport.
@@ -62,81 +49,6 @@ func portVellumTablet(t *testing.T, transport string) (*fakeTablet, *testApp) {
 	}
 	waitForCatalog(t, app)
 	return tablet, app
-}
-
-var localSSHHelper struct {
-	once sync.Once
-	path string
-	err  error
-}
-
-// buildLocalSSHHelper cross-compiles localssh-stdio for the fake tablet, which runs Linux on the host's architecture.
-func buildLocalSSHHelper(t *testing.T) string {
-	t.Helper()
-	localSSHHelper.once.Do(func() {
-		dir, err := os.MkdirTemp("", "localssh-stdio")
-		if err != nil {
-			localSSHHelper.err = err
-			return
-		}
-		localSSHHelper.path = filepath.Join(dir, "localssh-stdio")
-		build := exec.Command("go", "build", "-o", localSSHHelper.path, "./internal/localssh/cmd/localssh-stdio")
-		build.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+runtime.GOARCH, "CGO_ENABLED=0")
-		if out, err := build.CombinedOutput(); err != nil {
-			localSSHHelper.err = fmt.Errorf("%v: %s", err, out)
-		}
-	})
-	if localSSHHelper.err != nil {
-		t.Fatalf("build localssh-stdio: %v", localSSHHelper.err)
-	}
-	return localSSHHelper.path
-}
-
-// useLocalSSH points the tablet's address at a local port where each connection runs localssh-stdio inside the tablet, in place of its sshd.
-// The environment and directory match what the tablet's sshd gives root, and requests go to the same command log.
-func useLocalSSH(t *testing.T, tablet *fakeTablet) {
-	t.Helper()
-	data, err := os.ReadFile(buildLocalSSHHelper(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(tablet.dir, "localssh-stdio"), data, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { listener.Close() })
-	go func() {
-		for {
-			conn, err := listener.Accept()
-			if err != nil {
-				return
-			}
-			cmd := exec.Command("docker", "exec", "-i", "-w", "/home/root",
-				"-e", "HOME=/home/root", "-e", "USER=root", "-e", "LOCALSSH_LOG=/var/log/remanager-commands.log",
-				tablet.container, "/fake/localssh-stdio")
-			cmd.Stdout = conn
-			stdin, err := cmd.StdinPipe()
-			if err == nil {
-				err = cmd.Start()
-			}
-			if err != nil {
-				conn.Close()
-				continue
-			}
-			go func() {
-				io.Copy(stdin, conn)
-				stdin.Close()
-			}()
-			go func() {
-				cmd.Wait()
-				conn.Close()
-			}()
-		}
-	}()
-	tablet.addr = listener.Addr().String()
 }
 
 type flowRecorder struct {

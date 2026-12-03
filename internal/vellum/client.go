@@ -1,7 +1,6 @@
 package vellum
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -9,10 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/crypto/ssh"
-
 	"reManager/internal/debug"
 	"reManager/internal/executor"
+	"reManager/internal/remote"
 )
 
 const (
@@ -343,8 +341,7 @@ func (c *Client) GetOSVersionState() (*OSVersionState, error) {
 		return nil, fmt.Errorf("could not read the OS version")
 	}
 	storedOutput, storedErr := c.executor.ExecuteWithOutput(fmt.Sprintf("cat %s/state/osver 2>/dev/null", VellumRoot))
-	var exitErr *ssh.ExitError
-	if storedErr != nil && !errors.As(storedErr, &exitErr) {
+	if storedErr != nil && !remote.IsExit(storedErr) {
 		return nil, fmt.Errorf("could not read the stored OS version: %w", storedErr)
 	}
 	storedVersion := strings.TrimSpace(storedOutput)

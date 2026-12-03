@@ -20,6 +20,7 @@ import (
 	"reManager/internal/deviceid"
 	apperrors "reManager/internal/errors"
 	"reManager/internal/platform"
+	"reManager/internal/remote"
 	"reManager/internal/sshagent"
 	"reManager/internal/sshconfig"
 	"reManager/internal/storage"
@@ -29,8 +30,6 @@ import (
 	versionpkg "reManager/internal/version"
 
 	rmdevice "github.com/rmitchellscott/remarkable-go/device"
-	rmexecutor "github.com/rmitchellscott/remarkable-go/executor"
-	rmfilesystem "github.com/rmitchellscott/remarkable-go/filesystem"
 )
 
 type ConnectionService struct {
@@ -50,7 +49,7 @@ type ConnectionService struct {
 	// foreground can tell that failure from a rejected credential.
 	reconnectExhausted bool
 	currentConn        *connTarget
-	liveClient         atomic.Pointer[ssh.Client]
+	liveClient         atomic.Pointer[liveClient]
 	lastMachineID      string
 
 	agentConn net.Conn
@@ -679,8 +678,17 @@ func (s *ConnectionService) isFastDialMode() bool {
 	return s.reconnect != nil
 }
 
+// liveClient boxes the client for atomic.Pointer.
+type liveClient struct{ remote.Client }
+
+// dialWithContext opens the connection to the tablet: openTablet is SSH from another machine, or the tablet itself (remote.Local) in
+// the reMarkable build.
+func (s *ConnectionService) dialWithContext(ctx context.Context, addr string, config *ssh.ClientConfig) (remote.Client, error) {
+	return s.openTablet(ctx, addr, config)
+}
+
 // The dialer's timeout covers only the TCP connect, so the handshake gets its own deadline: a peer that accepts TCP and never speaks SSH would otherwise hold the attempt open.
-func (s *ConnectionService) dialWithContext(ctx context.Context, addr string, config *ssh.ClientConfig) (*ssh.Client, error) {
+func (s *ConnectionService) dialSSH(ctx context.Context, addr string, config *ssh.ClientConfig) (*ssh.Client, error) {
 	timeout := initialDialTimeout
 	if s.isFastDialMode() {
 		timeout = reconnectDialTimeout
@@ -761,7 +769,7 @@ func isRetryableError(err error) bool {
 	return false
 }
 
-func (s *ConnectionService) dialWithContextWithRetry(ctx context.Context, addr string, config *ssh.ClientConfig) (*ssh.Client, error) {
+func (s *ConnectionService) dialWithContextWithRetry(ctx context.Context, addr string, config *ssh.ClientConfig) (remote.Client, error) {
 	var maxRetries int
 	var backoffDurations []time.Duration
 
@@ -961,7 +969,7 @@ func (s *ConnectionService) establishConnection(host, authType, secret string, k
 		}
 	}
 	s.client = client
-	s.liveClient.Store(client)
+	s.liveClient.Store(&liveClient{client})
 	s.connectCancel = nil
 	s.connectedDeviceID = deviceID
 	s.currentConn = &connTarget{host, authType, secret, keyRef, deviceID, gen}
@@ -1279,7 +1287,7 @@ func (s *ConnectionService) reconcileSavedMachineID(deviceID, machineID string) 
 
 const shellProbeToken = "__REMANAGER_SHELL_OK__"
 
-func (s *ConnectionService) shellEmitsNoise(client *ssh.Client) bool {
+func (s *ConnectionService) shellEmitsNoise(client remote.Client) bool {
 	session, err := client.NewSession()
 	if err != nil {
 		return false
@@ -1324,18 +1332,18 @@ func (c *core) detectDevice() (rmdevice.Type, rmdevice.Architecture, string, err
 		return rmdevice.Unknown, "", "", fmt.Errorf("not connected")
 	}
 
-	fs, err := rmfilesystem.NewSSH(client)
+	fs, release, err := deviceFSFor(client)
 	if err != nil {
 		return rmdevice.Unknown, "", "", fmt.Errorf("failed to create filesystem: %w", err)
 	}
-	defer fs.Close()
+	defer release()
 
 	deviceType, err := rmdevice.Detect(fs)
 	if err != nil {
 		return rmdevice.Unknown, "", "", fmt.Errorf("failed to detect device: %w", err)
 	}
 
-	exec := rmexecutor.NewSSH(client, rmexecutor.WithLogger(debug.SlogLogger()))
+	exec := deviceExecutorFor(client)
 	arch, err := rmdevice.DetectArchitecture(exec)
 	if err != nil {
 		return deviceType, "", "", fmt.Errorf("failed to detect architecture: %w", err)
@@ -1458,7 +1466,7 @@ var reconnectBackoff = []time.Duration{
 	30 * time.Second,
 }
 
-func (s *ConnectionService) startConnectionMonitor(client *ssh.Client) {
+func (s *ConnectionService) startConnectionMonitor(client remote.Client) {
 	s.mu.Lock()
 	if s.keepaliveStop != nil {
 		s.mu.Unlock()
@@ -1502,7 +1510,7 @@ func (c *core) triggerConnectionCheck() {
 // The monitor owns the client it watches and never waits on s.mu while
 // checking or closing it. A caller that holds s.mu can still be waiting on the
 // dead link, and is only released once the client is closed.
-func (s *ConnectionService) connectionMonitorLoop(client *ssh.Client) {
+func (s *ConnectionService) connectionMonitorLoop(client remote.Client) {
 	ticker := time.NewTicker(keepaliveInterval)
 	defer ticker.Stop()
 
@@ -1567,11 +1575,10 @@ func isConnectionDeadError(err error) bool {
 	return false
 }
 
-func checkConnection(client *ssh.Client, timeout time.Duration) error {
+func checkConnection(client remote.Client, timeout time.Duration) error {
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
-		done <- err
+		done <- client.Keepalive()
 	}()
 
 	select {
@@ -1582,7 +1589,7 @@ func checkConnection(client *ssh.Client, timeout time.Duration) error {
 	}
 }
 
-func (s *ConnectionService) handleConnectionLost(client *ssh.Client, err error) {
+func (s *ConnectionService) handleConnectionLost(client remote.Client, err error) {
 	if s.logger != nil {
 		s.logger.LogConnection("connection-lost", err.Error())
 	}

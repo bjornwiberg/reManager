@@ -10,7 +10,7 @@ scripts/remarkable/build-backend.sh out arm   # armv7, for rM1 and rM2 (M6)
 
 The backend is package `main` built with `-tags server,remarkable`:
 
-- `remarkable` swaps the entry point. `main.go` (desktop and mobile) is `!remarkable`, and `main_remarkable.go` takes its place. It also routes `dialTablet` to localssh (M1).
+- `remarkable` swaps the entry point. `main.go` (desktop and mobile) is `!remarkable`, and `main_remarkable.go` takes its place. It also connects the services to the tablet directly (M1; an in-process SSH server until 1.2.2).
 - `server` is Wails' server mode, which needs no cgo, so the binary is static (about 17 MB stripped). Nothing serves HTTP: the Wails app is created but never `Run`, as in the integration harness.
 - The desktop frontend is not embedded, because only `main.go` embeds `frontend/dist`.
 
@@ -22,7 +22,7 @@ AppLoad starts `backend/entry <socket>` from the app directory, as a child of xo
 
 1. Creates the Wails app with `appLoadBridge` as its transport, so every event the services emit reaches the bridge in emit order.
 2. Starts the services (`ConnectionService.ServiceStartup`, `SupportService.ServiceStartup`), registers the allowed methods with Wails' own bindings, and connects to AppLoad's socket.
-3. Connects to the tablet itself (`Connect("localhost", …)`, through localssh) in the background. The normal connect events follow (`vellum:ready`, `connect:warnings`, …).
+3. Connects to the tablet itself (`Connect("localhost", …)`, run locally) in the background. The normal connect events follow (`vellum:ready`, `connect:warnings`, …).
 4. Serves messages until AppLoad sends terminate or closes the socket.
 
 ## Wire format (AppLoad)

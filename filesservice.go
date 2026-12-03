@@ -19,6 +19,7 @@ import (
 	apperrors "reManager/internal/errors"
 	"reManager/internal/executor"
 	"reManager/internal/logger"
+	"reManager/internal/remote"
 	"reManager/internal/storage"
 	"reManager/internal/vellum"
 )
@@ -175,8 +176,8 @@ const uploadTempSuffix = ".remanager-tmp"
 const maxRemoteFilenameLength = 255
 
 type remoteFileWriter struct {
-	sftpClient   *sftp.Client
-	file         *sftp.File
+	sftpClient   remote.FS
+	file         remote.File
 	tempPath     string
 	destPath     string
 	replacedPerm *fs.FileMode
@@ -190,7 +191,7 @@ func remoteTempPath(destPath string) string {
 	return dir + name + uploadTempSuffix
 }
 
-func resolveSymlinkedPath(sftpClient *sftp.Client, remotePath string) (string, error) {
+func resolveSymlinkedPath(sftpClient remote.FS, remotePath string) (string, error) {
 	info, err := sftpClient.Lstat(remotePath)
 	if err != nil || info.Mode()&fs.ModeSymlink == 0 {
 		return remotePath, nil
@@ -198,7 +199,7 @@ func resolveSymlinkedPath(sftpClient *sftp.Client, remotePath string) (string, e
 	return sftpClient.RealPath(remotePath)
 }
 
-func openRemoteFileForReplace(sftpClient *sftp.Client, destPath string) (*remoteFileWriter, error) {
+func openRemoteFileForReplace(sftpClient remote.FS, destPath string) (*remoteFileWriter, error) {
 	destPath, err := resolveSymlinkedPath(sftpClient, destPath)
 	if err != nil {
 		return nil, err
@@ -300,7 +301,7 @@ func (s *FilesService) DeletePath(path string) error {
 		defer s.restoreFilesystemDeferred(client)
 	}
 
-	sftpClient, err := sftp.NewClient(client)
+	sftpClient, err := newSFTP(client)
 	if err != nil {
 		return fmt.Errorf("failed to create SFTP client: %w", err)
 	}
@@ -359,7 +360,7 @@ func (s *FilesService) RenamePath(oldPath, newPath string) error {
 		defer s.restoreFilesystemDeferred(client)
 	}
 
-	sftpClient, err := sftp.NewClient(client)
+	sftpClient, err := newSFTP(client)
 	if err != nil {
 		return fmt.Errorf("failed to create SFTP client: %w", err)
 	}
@@ -390,7 +391,7 @@ func (s *FilesService) CreateDirectory(path string) error {
 		defer s.restoreFilesystemDeferred(client)
 	}
 
-	sftpClient, err := sftp.NewClient(client)
+	sftpClient, err := newSFTP(client)
 	if err != nil {
 		return fmt.Errorf("failed to create SFTP client: %w", err)
 	}
@@ -496,7 +497,7 @@ func (s *FilesService) CreateDeviceBackup(opID, destPath string) {
 
 		var lastProgress backup.Progress
 		manager := backup.Manager{
-			SSHClient: client,
+			SSHClient: remote.SSHClient(client),
 			CancelCh:  op.ctx.Done(),
 			ProgressFn: func(p backup.Progress) {
 				lastProgress = p
@@ -591,7 +592,7 @@ func (s *FilesService) RestoreDeviceBackup(opID, archivePath string) {
 
 		var lastProgress backup.Progress
 		manager := backup.Manager{
-			SSHClient: client,
+			SSHClient: remote.SSHClient(client),
 			CancelCh:  op.ctx.Done(),
 			ProgressFn: func(p backup.Progress) {
 				lastProgress = p

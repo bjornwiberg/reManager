@@ -11,13 +11,12 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/crypto/ssh"
-
 	"reManager/internal/component"
 	"reManager/internal/debug"
 	"reManager/internal/executor"
 	"reManager/internal/logger"
 	"reManager/internal/platform"
+	"reManager/internal/remote"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -305,16 +304,16 @@ func (e *wailsExecutor) ExecuteStreaming(cmd string, onOutput func(line string))
 	return err
 }
 
-func (c *core) trackStreamingSession(session *ssh.Session) {
+func (c *core) trackStreamingSession(session remote.Session) {
 	c.streamingMu.Lock()
 	defer c.streamingMu.Unlock()
 	if c.streamingSessions == nil {
-		c.streamingSessions = make(map[*ssh.Session]int)
+		c.streamingSessions = make(map[remote.Session]int)
 	}
 	c.streamingSessions[session] = 0
 }
 
-func (c *core) setStreamingPID(session *ssh.Session, pid int) {
+func (c *core) setStreamingPID(session remote.Session, pid int) {
 	c.streamingMu.Lock()
 	defer c.streamingMu.Unlock()
 	if _, ok := c.streamingSessions[session]; ok {
@@ -322,13 +321,13 @@ func (c *core) setStreamingPID(session *ssh.Session, pid int) {
 	}
 }
 
-func (c *core) untrackStreamingSession(session *ssh.Session) {
+func (c *core) untrackStreamingSession(session remote.Session) {
 	c.streamingMu.Lock()
 	defer c.streamingMu.Unlock()
 	delete(c.streamingSessions, session)
 }
 
-func (c *core) streamingSessionOpen(session *ssh.Session) bool {
+func (c *core) streamingSessionOpen(session remote.Session) bool {
 	c.streamingMu.Lock()
 	defer c.streamingMu.Unlock()
 	_, ok := c.streamingSessions[session]
@@ -364,7 +363,7 @@ func parsePIDs(output string) []string {
 // holds other commands back while one is running.
 func (c *core) stopStreamingCommands() {
 	c.streamingMu.Lock()
-	sessions := make(map[*ssh.Session]int, len(c.streamingSessions))
+	sessions := make(map[remote.Session]int, len(c.streamingSessions))
 	for session, pid := range c.streamingSessions {
 		sessions[session] = pid
 	}
@@ -373,7 +372,7 @@ func (c *core) stopStreamingCommands() {
 		return
 	}
 	go func() {
-		signaled := make(map[*ssh.Session][]string, len(sessions))
+		signaled := make(map[remote.Session][]string, len(sessions))
 		for session, pid := range sessions {
 			if pid > 0 {
 				output, err := c.runCommandWithTimeout(signalProcessTreeScript(pid, "TERM"), remoteSignalTimeout)
@@ -382,14 +381,14 @@ func (c *core) stopStreamingCommands() {
 				}
 				signaled[session] = parsePIDs(output)
 			}
-			session.Signal(ssh.SIGTERM)
+			session.Signal(remote.SIGTERM)
 		}
 		time.Sleep(2 * time.Second)
 		for session := range sessions {
 			if pids := signaled[session]; len(pids) > 0 && c.streamingSessionOpen(session) {
 				c.runCommandWithTimeout("kill -KILL "+strings.Join(pids, " ")+" 2>/dev/null", remoteSignalTimeout)
 			}
-			session.Signal(ssh.SIGKILL)
+			session.Signal(remote.SIGKILL)
 			session.Close()
 		}
 	}()

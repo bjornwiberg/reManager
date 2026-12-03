@@ -10,10 +10,10 @@ import (
 	"github.com/pkg/sftp"
 	rmdevice "github.com/rmitchellscott/remarkable-go/device"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"golang.org/x/crypto/ssh"
 
 	"reManager/internal/debug"
 	"reManager/internal/logger"
+	"reManager/internal/remote"
 	"reManager/internal/storage"
 	"reManager/internal/vellum"
 )
@@ -32,7 +32,7 @@ type core struct {
 	demoAutoUpdates bool
 	demoTimezone    string
 	demoFailure     string
-	client          *ssh.Client
+	client          remote.Client
 	mu              sync.Mutex
 	operationsMu    sync.Mutex
 	operations      map[string]*Operation
@@ -71,14 +71,14 @@ type core struct {
 	// Separate from mu, which a stuck command may hold, so a stop can always
 	// reach the vellum commands streaming on the reMarkable.
 	streamingMu       sync.Mutex
-	streamingSessions map[*ssh.Session]int
+	streamingSessions map[remote.Session]int
 
 	writableRootCount  int
-	writableRootClient *ssh.Client
+	writableRootClient remote.Client
 	writableRootMu     sync.Mutex
 }
 
-func (c *core) getClient() *ssh.Client {
+func (c *core) getClient() remote.Client {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.client
@@ -104,9 +104,12 @@ func (c *core) getSFTPClient() (*sftp.Client, error) {
 	if c.inDemoMode() {
 		return nil, errDemoUnavailable
 	}
-	client := c.getClient()
-	if client == nil {
+	if c.getClient() == nil {
 		return nil, fmt.Errorf("not connected")
+	}
+	client := c.getSSH()
+	if client == nil {
+		return nil, errNeedsSSH
 	}
 	sftpClient, err := sftp.NewClient(client)
 	if err != nil {

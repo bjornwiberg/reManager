@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package localssh
+package remote
 
 import (
 	"os"

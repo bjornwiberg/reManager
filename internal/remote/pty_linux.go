@@ -1,6 +1,6 @@
 //go:build linux
 
-package localssh
+package remote
 
 import (
 	"fmt"

@@ -18,6 +18,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"reManager/internal/httputil"
+	"reManager/internal/remote"
 )
 
 const (
@@ -309,7 +310,7 @@ func (c *Client) BootstrapOfflineWithPackages(ctx context.Context, sshClient *ss
 		repoArch = "armv7"
 	}
 
-	proxy := NewProxy(c, sshClient, repoArch)
+	proxy := NewProxy(c, remote.NewSSH(sshClient), repoArch)
 
 	if err := proxy.UploadAPKINDEX(ctx, func(msg string) {
 		onOutput(msg + "\n")
