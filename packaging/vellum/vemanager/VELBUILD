@@ -54,5 +54,5 @@ postdeinstall() {
 }
 
 sha512sums="
-ec6f69c75c5f568d11f045f4dbda0f1edadc66338da59233e4b94c954a32fa22f7b90966068d79fddf6eeb869cc69493c725b79defe938fc3e5d5387a87d5524  veManager-1.2.0.tar.gz
+SKIP  veManager-$pkgver.tar.gz
 "

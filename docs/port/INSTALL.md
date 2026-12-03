@@ -19,19 +19,19 @@ Until veManager is in the Vellum index (`vellum add vemanager`), build the packa
 **Build it.** You need Git, Go 1.26, Node.js with npm, and Docker (running). On a Mac or Linux:
 
 ```sh
-git clone -b appload-v1.2.0 https://github.com/bjornwiberg/veManager.git
+git clone -b appload-v1.2.1 https://github.com/bjornwiberg/veManager.git
 cd veManager
 scripts/prepare-wails-fork.sh          # once: patches the Wails dependency
 (cd frontend && npm ci)                # once: the frontend logic the tablet app shares
-VERSION=1.2.0 scripts/remarkable/package.sh   # the app, built and checked
+VERSION=1.2.1 scripts/remarkable/package.sh   # the app, built and checked
 scripts/remarkable/build-apk.sh                # the package
 ```
 
-The package is `build/remarkable/vemanager-1.2.0-r0-aarch64.apk`. For a reMarkable 1 or 2, build the armv7 one instead:
+The package is `build/remarkable/vemanager-1.2.1-r0-aarch64.apk`. For a reMarkable 1 or 2, build the armv7 one instead:
 
 ```sh
 scripts/remarkable/package.sh build/remarkable arm
-scripts/remarkable/build-apk.sh build/remarkable armv7    # vemanager-1.2.0-r0-armv7.apk
+scripts/remarkable/build-apk.sh build/remarkable armv7    # vemanager-1.2.1-r0-armv7.apk
 ```
 
 The package is unsigned, which is why the install below needs `--allow-untrusted`.
@@ -63,13 +63,13 @@ If that reports no candidate or an OS mismatch, AppLoad does not support your OS
 From the computer:
 
 ```sh
-scp build/remarkable/vemanager-1.2.0-r0-aarch64.apk root@10.11.99.1:/tmp/
+scp build/remarkable/vemanager-1.2.1-r0-aarch64.apk root@10.11.99.1:/tmp/
 ```
 
 On the tablet, over SSH:
 
 ```sh
-vellum add --allow-untrusted /tmp/vemanager-1.2.0-r0-aarch64.apk
+vellum add --allow-untrusted /tmp/vemanager-1.2.1-r0-aarch64.apk
 ```
 
 Vellum installs AppLoad, `qt-resource-rebuilder` and `xovi` from the index along with it. If it asks to rebuild the hashtable or how to start the interface, accept the defaults.

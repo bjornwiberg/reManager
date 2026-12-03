@@ -1,6 +1,6 @@
 # veManager on the tablet (AppLoad port)
 
-veManager: a manager for Vellum mods running on the reMarkable itself, as an AppLoad app, so mods can be browsed, installed, removed and upgraded without a computer or phone. It began as a port of reManager to the tablet and was called that up to 1.0.0; from 1.1.0 it is veManager (package `vemanager`), with its own icon and User-Agent, and it no longer fetches reManager's hosted metadata (remanager.io). The milestone notes below (M0–M6) are kept as written, with the old name and paths. Version 1.2.0, tested on a reMarkable Paper Pro (OS 3.28, Qt 6.10.3). Work happens on the `port/appload` branch of `bjornwiberg/veManager`, a fork of `rmitchellscott/reManager`. Nothing has been proposed upstream.
+veManager: a manager for Vellum mods running on the reMarkable itself, as an AppLoad app, so mods can be browsed, installed, removed and upgraded without a computer or phone. It began as a port of reManager to the tablet and was called that up to 1.0.0; from 1.1.0 it is veManager (package `vemanager`), with its own icon and User-Agent, and it no longer fetches reManager's hosted metadata (remanager.io). The milestone notes below (M0–M6) are kept as written, with the old name and paths. Version 1.2.1, tested on a reMarkable Paper Pro (OS 3.28, Qt 6.10.3). Work happens on the `port/appload` branch of `bjornwiberg/veManager`, a fork of `rmitchellscott/reManager`. Nothing has been proposed upstream.
 
 ## For users
 
@@ -85,7 +85,7 @@ go test ./... && go test -tags remarkable ./...                 # unit tests, de
 go test -tags integration .                                     # Docker fake tablet; needs network for Vellum's index
 scripts/remarkable/test-qml.sh                                  # QML frontend, headless Qt in Docker
 scripts/remarkable/test-armv7.sh                                # armv7 builds under emulation
-VERSION=1.2.0 scripts/remarkable/package.sh && scripts/remarkable/build-apk.sh  # the app and its apk
+VERSION=1.2.1 scripts/remarkable/package.sh && scripts/remarkable/build-apk.sh  # the app and its apk
 scripts/remarkable/docs-screenshots.sh                          # the screenshots above
 ```
 
