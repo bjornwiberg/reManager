@@ -185,6 +185,9 @@ Item {
                     : view.app.autoRollback ? "On: if the interface keeps crashing after changes, your previous mods are put back" : "Off"
                 actionText: !watchable ? "" : view.app.autoRollback ? "Turn off" : "Turn on"
                 actionName: "auto-rollback"
+                // The check that is running keeps the setting it started with, so changing it now would not do what it says.
+                actionEnabled: !view.app.checkingInterface
+                note: view.app.safetyLockText()
                 onActed: view.app.setAutoRollback(!view.app.autoRollback)
             }
             StatusRow {
@@ -198,7 +201,8 @@ Item {
                 objectName: "snapshots-row"
                 title: "Snapshots"
                 detail: view.app.snapshots.length === 0 ? "None yet. One is taken before every change." : "Taken before every change; restore one to put that set of mods back."
-                note: !view.app.snapshotJob ? ""
+                note: view.app.checkingInterface ? "Locked until the check is done (see Automatic rollback)."
+                    : !view.app.snapshotJob ? ""
                     : !view.app.snapshotJob.done ? view.app.snapshotJob.step + "…"
                     : !view.app.snapshotJob.ok ? "<b>Failed:</b> " + view.app.snapshotJob.error
                     : (view.app.snapshotJob.kind === "restore" ? "Restored." : "Snapshot taken.") + ((view.app.snapshotJob.notes || []).length ? " " + view.app.snapshotJob.notes.join(" ") : "")

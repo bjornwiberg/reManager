@@ -143,7 +143,7 @@ veManager keeps a **known good set** of mods to go back to.
 ### What a rollback looks like
 
 1. **Saving your mods first.** Applying starts with a snapshot of the mods you have; the first one takes a few seconds per mod, later ones only save what changed.
-2. **Checking the interface.** After the changes, veManager watches the interface for 3 minutes. The banner says **Checking the interface after the changes**, and anything else you stage waits: Apply is greyed out until the check has finished.
+2. **Checking the interface.** After the changes, veManager watches the interface for 3 minutes. The banner says **Checking the interface after the changes**, and anything else you stage waits: Apply is greyed out until the check has finished. So are restoring, deleting and taking snapshots, and turning automatic rollback on or off: System › Safety says it is locked, why, and how long is left, so nothing gets in the way of a rollback.
 3. **Undoing the changes.** If the interface crashes twice (or hangs, which the tablet treats as a crash), veManager acts before the tablet's limit of 4 failed starts sends it to emergency mode: it starts the interface without mods, puts back your mods from before, and starts it with mods again.
 4. **The result.** The banner says **Changes undone** and why; tap it for the details.
 

@@ -160,11 +160,21 @@ QtObject {
         onTriggered: app.now = Date.now()
         onRunningChanged: app.now = Date.now()
     }
+    function minutesLeftText() {
+        var left = Math.ceil((new Date(applyResult.finishedAt).getTime() + 3 * 60000 - now) / 60000)
+        return left <= 1 ? "Less than a minute left." : "About " + left + " minutes left."
+    }
     function checkTimeLeft() {
         if (!checkingInterface || !applyResult.finishedAt) return ""
         if (applyResult.safety.health === "rolling-back") return "Putting your previous mods back."
-        var left = Math.ceil((new Date(applyResult.finishedAt).getTime() + 3 * 60000 - now) / 60000)
-        return (left <= 1 ? "Less than a minute left." : "About " + left + " minutes left.") + " Apply waits until then."
+        return minutesLeftText() + " Apply waits until then."
+    }
+    // Why the Safety controls are locked during the check: a restore or a changed setting could get in the way of a rollback.
+    function safetyLockText() {
+        if (!checkingInterface) return ""
+        if (applyResult.safety.health === "rolling-back") return "Locked while veManager puts your previous mods back."
+        return "Locked while veManager checks the interface after your changes, so nothing gets in the way of an automatic rollback."
+            + (applyResult.finishedAt ? " " + minutesLeftText() : "")
     }
     // What the result banner says about the check after the last changes; "" when there is nothing to say.
     function safetyTitle(result) {

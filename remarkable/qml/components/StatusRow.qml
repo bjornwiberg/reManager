@@ -20,7 +20,7 @@ Item {
         spacing: Theme.px(3)
         Label { text: row.title; size: 18; bold: true; width: parent.width }
         Label { objectName: row.actionName ? row.actionName + "-detail" : ""; visible: row.detail !== ""; text: row.detail; size: 16; muted: true; width: parent.width; textFormat: Text.StyledText }
-        Label { visible: row.note !== ""; text: row.note; size: 15; color: Theme.body; width: parent.width; textFormat: Text.StyledText }
+        Label { objectName: row.actionName ? row.actionName + "-note" : ""; visible: row.note !== ""; text: row.note; size: 15; color: Theme.body; width: parent.width; textFormat: Text.StyledText }
     }
     Button {
         id: action

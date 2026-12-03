@@ -821,6 +821,31 @@ TestCase {
         tryCompare(findChild(root, "result-banner"), "visible", true)
     }
 
+    // While the interface is checked, the Safety controls are locked and say why and for how long; the rollback setting too, as the
+    // running check keeps the setting it started with.
+    function test_safetyIsLockedDuringTheCheckAndSaysWhy() {
+        var root = start({ "Backend.Snapshots": [{ id: "s1", created: "2026-12-02T10:10:00Z", reason: "pre-apply", mods: 30 }] })
+        var state = app(root)
+        click(root, "segment-system")
+        tryVerify(function() { return state.snapshots.length === 1 }, 3000)
+        verify(findChild(root, "auto-rollback").enabled)
+        verify(!findChild(root, "auto-rollback-note").visible)
+        state.applyResult = { planId: "p", outcome: "succeeded", done: ["install"], request: {}, finishedAt: new Date(Date.now() - 60000).toISOString(), safety: { health: "checking", snapshot: "s1" } }
+        state.now = Date.now()
+        verify(!findChild(root, "auto-rollback").enabled, "the rollback setting waits for the check")
+        verify(!findChild(root, "take-snapshot").enabled)
+        verify(!findChild(root, "restore-snapshot-0").enabled)
+        var note = findChild(root, "auto-rollback-note")
+        verify(note.visible)
+        verify(note.text.indexOf("Locked while veManager checks the interface") === 0, note.text)
+        verify(note.text.indexOf("About 2 minutes left.") > 0, note.text)
+        verify(findChild(root, "take-snapshot-note").text.indexOf("Locked until the check is done") === 0)
+        state.applyResult = Object.assign({}, state.applyResult, { safety: { health: "healthy", snapshot: "s1" } })
+        verify(findChild(root, "auto-rollback").enabled)
+        verify(findChild(root, "restore-snapshot-0").enabled)
+        verify(!findChild(root, "auto-rollback-note").visible)
+    }
+
     // With launcherctl and a launcher that replaces xochitl (oxide), automatic rollback cannot watch the interface: System says so.
     function test_automaticRollbackWithAnotherLauncher() {
         var root = start({ "Backend.SafetySettings": { autoRollback: true, usedMB: 9, limitMB: 537, neededMB: 179, mods: 34, freeMB: 45000, launcher: "fret", watchable: false } })
